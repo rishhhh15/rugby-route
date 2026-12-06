@@ -38,9 +38,8 @@ const defenders = [
 ];
 
 const level2Targets = [
-	{ x: 275, y: 300 },
-	{ x: 430, y: 350 },
-	{ x: 610, y: 350 }
+	{ x: 690, y: 150 },
+	{ x: 690, y: 350 }
 ];
 const hazard = { x: 520, y: 300 };
 let reachedTargets = [];
@@ -58,6 +57,7 @@ document.addEventListener("keydown", (event) => {
 
 	if (event.code === "Space" && !moving && !playFinished) {
 		event.preventDefault();
+		resultMessage = "";
 		moving = true;
 		routeProgress = 0;
 		startTimer();
@@ -227,6 +227,8 @@ function touchesHazard(x, y) {
 }
 
 function touchesDefender(x, y) {
+	if (currentLevel !== 1) return false;
+
 	const playerRadius = 18;
 	const defenderRadius = 20;
 
@@ -242,7 +244,7 @@ function drawGame() {
 	drawRoute(routes.left, "#ffe66d", "LEFT ROUTE", "left");
 	drawRoute(routes.right, "#78ddff", "RIGHT ROUTE", "right");
 
-	defenders.forEach(drawDefender);
+	if (currentLevel === 1) defenders.forEach(drawDefender);
 	if (currentLevel === 2) {
 		drawTargets();
 		drawHazard();
@@ -251,7 +253,10 @@ function drawGame() {
 
 	ctx.fillStyle = "white";
 	ctx.font = "16px Arial";
-	ctx.fillText("Use ← or → to choose, then press SPACE", 245, 40);
+	const instructions = currentLevel === 2 && reachedTargets.length > 0
+		? "Choose the other route, then press SPACE"
+		: "Use ← or → to choose, then press SPACE";
+	ctx.fillText(instructions, 245, 40);
 
 	if (resultMessage) {
 		ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
@@ -267,6 +272,8 @@ function drawGame() {
 			? "Time ran out"
 			: resultMessage === "HAZARD!"
 				? "You hit a hazard"
+				: resultMessage.startsWith("TARGET")
+					? "Choose the other route"
 			: resultMessage.startsWith("LEVEL")
 				? "Try scored"
 				: "A defender stopped the run";
@@ -296,13 +303,6 @@ function updatePlayer() {
 	const nextY = start.y + (end.y - start.y) * segmentProgress;
 
 	if (currentLevel === 2) {
-		level2Targets.forEach((target, index) => {
-			const targetReached = Math.hypot(nextX - target.x, nextY - target.y) < 34;
-			if (targetReached && !reachedTargets.includes(index)) {
-				reachedTargets.push(index);
-			}
-		});
-
 		if (touchesHazard(nextX, nextY)) {
 			player.x = nextX;
 			player.y = nextY;
@@ -324,9 +324,32 @@ function updatePlayer() {
 	if (routeProgress >= 1) {
 		player.x = points[points.length - 1].x;
 		player.y = points[points.length - 1].y;
-		score += 10;
-		scoreDisplay.textContent = `Score: ${score}`;
-		finishPlay("TRY! +10 POINTS");
+		moving = false;
+
+		if (currentLevel === 1) {
+			score += 10;
+			scoreDisplay.textContent = `Score: ${score}`;
+			finishPlay("TRY!");
+			return;
+		}
+
+		const targetIndex = selectedRoute === "left" ? 0 : 1;
+
+		if (!reachedTargets.includes(targetIndex)) {
+			reachedTargets.push(targetIndex);
+			score += 10;
+			scoreDisplay.textContent = `Score: ${score}`;
+		}
+
+		if (reachedTargets.length === level2Targets.length) {
+			finishPlay("TRY!");
+			return;
+		}
+
+		player = { x: 100, y: 250 };
+		routeProgress = 0;
+		resultMessage = "TARGET REACHED! Choose the other route.";
+		drawGame();
 		return;
 	}
 
