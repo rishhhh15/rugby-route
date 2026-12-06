@@ -3,10 +3,13 @@ const ctx = canvas.getContext("2d");
 
 const scoreDisplay = document.getElementById("scoreDisplay");
 const timerDisplay = document.getElementById("timerDisplay");
+const levelDisplay = document.getElementById("levelDisplay");
+const nextLevelButton = document.getElementById("nextLevelButton");
 
 let selectedRoute = "left";
 let player = { x: 100, y: 250 };
 let score = 0;
+let currentLevel = 1;
 let timeLeft = 60;
 let moving = false;
 let playFinished = false;
@@ -54,6 +57,23 @@ document.addEventListener("keydown", (event) => {
 	}
 });
 
+nextLevelButton.addEventListener("click", () => {
+	currentLevel = 2;
+	levelDisplay.textContent = "Level: 2";
+	nextLevelButton.hidden = true;
+
+	player = { x: 100, y: 250 };
+	selectedRoute = "left";
+	timeLeft = 60;
+	moving = false;
+	playFinished = false;
+	routeProgress = 0;
+	resultMessage = "";
+
+	timerDisplay.textContent = "Time: 60";
+	drawGame();
+});
+
 function startTimer() {
 	if (timerInterval) return;
 
@@ -84,7 +104,8 @@ function finishPlay(message) {
 	}
 
 	if (message.startsWith("TRY!")) {
-		resultMessage = "LEVEL 1 COMPLETE!";
+		resultMessage = `LEVEL ${currentLevel} COMPLETE!`;
+		if (currentLevel === 1) nextLevelButton.hidden = false;
 	}
 
 	drawGame();
