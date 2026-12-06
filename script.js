@@ -6,6 +6,9 @@ let player = { x: 100, y: 250 };
 let moving = false;
 let playFinished = false;
 let routeProgress = 0;
+let timeLeft = 30;
+let timerInterval = null;
+const timerDisplay = document.getElementById("timerDisplay");
 
 const routes = {
 	left: [
@@ -42,9 +45,41 @@ document.addEventListener("keydown", (event) => {
 		event.preventDefault();
 		moving = true;
 		routeProgress = 0;
+		startTimer();
 		requestAnimationFrame(updatePlayer);
 	}
 });
+
+function startTimer() {
+	if (timerInterval) return;
+
+	timerInterval = setInterval(() => {
+		if (playFinished) {
+			clearInterval(timerInterval);
+			timerInterval = null;
+			return;
+		}
+
+		if (timeLeft > 0) {
+			timeLeft--;
+			if (timerDisplay) timerDisplay.textContent = `Time: ${timeLeft}`;
+		}
+
+		if (timeLeft <= 0) {
+			clearInterval(timerInterval);
+			timerInterval = null;
+			moving = false;
+			playFinished = true;
+			drawGame();
+
+			ctx.fillStyle = "white";
+			ctx.font = "bold 28px Arial";
+			ctx.textAlign = "center";
+			ctx.fillText("TIME UP!", canvas.width / 2, canvas.height / 2);
+			ctx.textAlign = "left";
+		}
+	}, 1000);
+}
 
 function drawField() {
 	ctx.fillStyle = "#258447";
@@ -130,6 +165,7 @@ function drawGame() {
 	ctx.fillStyle = "white";
 	ctx.font = "16px Arial";
 	ctx.fillText(moving ? "Running..." : "Choose ← or →, then press SPACE", 250, 40);
+	ctx.fillText(`Time: ${timeLeft}`, 40, 40);
 }
 
 function touchesDefender(x, y) {
