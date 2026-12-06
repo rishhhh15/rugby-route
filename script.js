@@ -187,12 +187,20 @@ function drawGame() {
 
 	if (resultMessage) {
 		ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
-		ctx.fillRect(230, 205, 340, 80);
+		ctx.fillRect(230, 195, 340, 100);
 
 		ctx.fillStyle = "white";
 		ctx.font = "bold 28px Arial";
 		ctx.textAlign = "center";
-		ctx.fillText(resultMessage, canvas.width / 2, 255);
+		ctx.fillText(resultMessage, canvas.width / 2, 235);
+
+		ctx.font = "16px Arial";
+		const reason = resultMessage === "TIME UP!"
+			? "Time ran out"
+			: resultMessage.startsWith("LEVEL")
+				? "Try scored"
+				: "A defender stopped the run";
+		ctx.fillText(reason, canvas.width / 2, 265);
 		ctx.textAlign = "left";
 	}
 }
