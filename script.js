@@ -2,16 +2,41 @@ const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
 let selectedRoute = "left";
+let player = { x: 100, y: 250 };
+let moving = false;
+let routeProgress = 0;
+
+const routes = {
+	left: [
+		{ x: 100, y: 250 },
+		{ x: 220, y: 250 },
+		{ x: 330, y: 150 },
+		{ x: 690, y: 150 }
+	],
+	right: [
+		{ x: 100, y: 250 },
+		{ x: 220, y: 250 },
+		{ x: 330, y: 350 },
+		{ x: 690, y: 350 }
+	]
+};
 
 document.addEventListener("keydown", (event) => {
-	if (event.key === "ArrowLeft") {
+	if (event.key === "ArrowLeft" && !moving) {
 		selectedRoute = "left";
-		event.preventDefault();
 		drawGame();
-	} else if (event.key === "ArrowRight") {
+	}
+
+	if (event.key === "ArrowRight" && !moving) {
 		selectedRoute = "right";
-		event.preventDefault();
 		drawGame();
+	}
+
+	if (event.code === "Space" && !moving) {
+		event.preventDefault();
+		moving = true;
+		routeProgress = 0;
+		requestAnimationFrame(updatePlayer);
 	}
 });
 
@@ -42,36 +67,35 @@ function drawField() {
 	ctx.fillText("TRY LINE", 680, 45);
 }
 
-function drawRoute(startX, startY, bendX, endY, color, label, routeName) {
-	const isSelected = selectedRoute === routeName;
+function drawRoute(points, color, label, routeName) {
+	ctx.beginPath();
+	ctx.moveTo(points[0].x, points[0].y);
+
+	for (let i = 1; i < points.length; i++) {
+		ctx.lineTo(points[i].x, points[i].y);
+	}
 
 	ctx.strokeStyle = color;
-	ctx.lineWidth = isSelected ? 8 : 5;
-	ctx.setLineDash(isSelected ? [] : [12, 8]);
-
-	ctx.beginPath();
-	ctx.moveTo(startX, startY);
-	ctx.lineTo(bendX, startY);
-	ctx.lineTo(bendX + 110, endY);
+	ctx.lineWidth = selectedRoute === routeName ? 7 : 4;
+	ctx.setLineDash(selectedRoute === routeName ? [] : [10, 8]);
 	ctx.stroke();
-
 	ctx.setLineDash([]);
 
 	ctx.fillStyle = color;
-	ctx.font = isSelected ? "bold 20px Arial" : "16px Arial";
-	ctx.fillText(isSelected ? `${label} SELECTED` : label, bendX - 10, startY + (routeName === "left" ? 35 : 55));
+	ctx.font = "bold 16px Arial";
+	ctx.fillText(label, 220, routeName === "left" ? 135 : 390);
 }
 
-function drawPlayer(x, y) {
+function drawPlayer() {
 	ctx.fillStyle = "#ffd447";
 	ctx.beginPath();
-	ctx.arc(x, y, 18, 0, Math.PI * 2);
+	ctx.arc(player.x, player.y, 18, 0, Math.PI * 2);
 	ctx.fill();
 
 	ctx.fillStyle = "#17202a";
 	ctx.font = "bold 12px Arial";
 	ctx.textAlign = "center";
-	ctx.fillText("YOU", x, y + 4);
+	ctx.fillText("YOU", player.x, player.y + 4);
 	ctx.textAlign = "left";
 }
 
@@ -91,16 +115,46 @@ function drawDefender(x, y) {
 function drawGame() {
 	drawField();
 
-	drawRoute(100, 250, 220, 150, "#ffe66d", "LEFT", "left");
-	drawRoute(100, 250, 220, 350, "#78ddff", "RIGHT", "right");
+	drawRoute(routes.left, "#ffe66d", "LEFT ROUTE", "left");
+	drawRoute(routes.right, "#78ddff", "RIGHT ROUTE", "right");
 
-	drawPlayer(100, 250);
 	drawDefender(330, 150);
 	drawDefender(330, 350);
+	drawPlayer();
 
 	ctx.fillStyle = "white";
 	ctx.font = "16px Arial";
-	ctx.fillText("Use ← and → to choose a route", 270, 40);
+	ctx.fillText(moving ? "Running..." : "Choose ← or →, then press SPACE", 250, 40);
+}
+
+function updatePlayer() {
+	if (!moving) return;
+
+	const points = routes[selectedRoute];
+	routeProgress += 0.008;
+
+	const maxSegment = points.length - 1;
+	const scaledProgress = routeProgress * maxSegment;
+	const segment = Math.min(Math.floor(scaledProgress), maxSegment - 1);
+	const segmentProgress = scaledProgress - segment;
+
+	const start = points[segment];
+	const end = points[segment + 1];
+
+	player.x = start.x + (end.x - start.x) * segmentProgress;
+	player.y = start.y + (end.y - start.y) * segmentProgress;
+
+	if (routeProgress >= 1) {
+		player.x = points[points.length - 1].x;
+		player.y = points[points.length - 1].y;
+		moving = false;
+	}
+
+	drawGame();
+
+	if (moving) {
+		requestAnimationFrame(updatePlayer);
+	}
 }
 
 drawGame();
