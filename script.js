@@ -42,6 +42,7 @@ const level2Targets = [
 	{ x: 430, y: 350 },
 	{ x: 610, y: 350 }
 ];
+const hazard = { x: 520, y: 300 };
 let reachedTargets = [];
 
 document.addEventListener("keydown", (event) => {
@@ -208,6 +209,23 @@ function drawTargets() {
 	});
 }
 
+function drawHazard() {
+	ctx.fillStyle = "#ff8c42";
+	ctx.beginPath();
+	ctx.arc(hazard.x, hazard.y, 22, 0, Math.PI * 2);
+	ctx.fill();
+
+	ctx.fillStyle = "#17202a";
+	ctx.font = "bold 11px Arial";
+	ctx.textAlign = "center";
+	ctx.fillText("HAZARD", hazard.x, hazard.y + 4);
+	ctx.textAlign = "left";
+}
+
+function touchesHazard(x, y) {
+	return Math.hypot(x - hazard.x, y - hazard.y) < 18 + 22;
+}
+
 function touchesDefender(x, y) {
 	const playerRadius = 18;
 	const defenderRadius = 20;
@@ -225,7 +243,10 @@ function drawGame() {
 	drawRoute(routes.right, "#78ddff", "RIGHT ROUTE", "right");
 
 	defenders.forEach(drawDefender);
-	if (currentLevel === 2) drawTargets();
+	if (currentLevel === 2) {
+		drawTargets();
+		drawHazard();
+	}
 	drawPlayer();
 
 	ctx.fillStyle = "white";
@@ -244,6 +265,8 @@ function drawGame() {
 		ctx.font = "16px Arial";
 		const reason = resultMessage === "TIME UP!"
 			? "Time ran out"
+			: resultMessage === "HAZARD!"
+				? "You hit a hazard"
 			: resultMessage.startsWith("LEVEL")
 				? "Try scored"
 				: "A defender stopped the run";
@@ -279,6 +302,13 @@ function updatePlayer() {
 				reachedTargets.push(index);
 			}
 		});
+
+		if (touchesHazard(nextX, nextY)) {
+			player.x = nextX;
+			player.y = nextY;
+			finishPlay("HAZARD!");
+			return;
+		}
 	}
 
 	if (touchesDefender(nextX, nextY)) {
