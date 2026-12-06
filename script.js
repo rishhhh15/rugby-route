@@ -83,6 +83,10 @@ function finishPlay(message) {
 		timerInterval = null;
 	}
 
+	if (message.startsWith("TRY!")) {
+		resultMessage = "LEVEL 1 COMPLETE!";
+	}
+
 	drawGame();
 }
 
