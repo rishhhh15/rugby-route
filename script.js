@@ -37,6 +37,13 @@ const defenders = [
 	{ x: 430, y: 285 }
 ];
 
+const level2Targets = [
+	{ x: 275, y: 300 },
+	{ x: 430, y: 350 },
+	{ x: 610, y: 350 }
+];
+let reachedTargets = [];
+
 document.addEventListener("keydown", (event) => {
 	if (event.key === "ArrowLeft" && !moving && !playFinished) {
 		selectedRoute = "left";
@@ -64,6 +71,7 @@ nextLevelButton.addEventListener("click", () => {
 
 	player = { x: 100, y: 250 };
 	selectedRoute = "left";
+	reachedTargets = [];
 	timeLeft = 60;
 	moving = false;
 	playFinished = false;
@@ -183,6 +191,23 @@ function drawDefender(defender) {
 	ctx.textAlign = "left";
 }
 
+function drawTargets() {
+	level2Targets.forEach((target, index) => {
+		const reached = reachedTargets.includes(index);
+
+		ctx.fillStyle = reached ? "#ffd447" : "#58d68d";
+		ctx.beginPath();
+		ctx.arc(target.x, target.y, 16, 0, Math.PI * 2);
+		ctx.fill();
+
+		ctx.fillStyle = "#17202a";
+		ctx.font = "bold 12px Arial";
+		ctx.textAlign = "center";
+		ctx.fillText(reached ? "✓" : "TRY", target.x, target.y + 4);
+		ctx.textAlign = "left";
+	});
+}
+
 function touchesDefender(x, y) {
 	const playerRadius = 18;
 	const defenderRadius = 20;
@@ -200,6 +225,7 @@ function drawGame() {
 	drawRoute(routes.right, "#78ddff", "RIGHT ROUTE", "right");
 
 	defenders.forEach(drawDefender);
+	if (currentLevel === 2) drawTargets();
 	drawPlayer();
 
 	ctx.fillStyle = "white";
@@ -245,6 +271,15 @@ function updatePlayer() {
 
 	const nextX = start.x + (end.x - start.x) * segmentProgress;
 	const nextY = start.y + (end.y - start.y) * segmentProgress;
+
+	if (currentLevel === 2) {
+		level2Targets.forEach((target, index) => {
+			const targetReached = Math.hypot(nextX - target.x, nextY - target.y) < 34;
+			if (targetReached && !reachedTargets.includes(index)) {
+				reachedTargets.push(index);
+			}
+		});
+	}
 
 	if (touchesDefender(nextX, nextY)) {
 		player.x = nextX;
