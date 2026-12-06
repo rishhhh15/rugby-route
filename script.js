@@ -4,6 +4,7 @@ const ctx = canvas.getContext("2d");
 let selectedRoute = "left";
 let player = { x: 100, y: 250 };
 let moving = false;
+let playFinished = false;
 let routeProgress = 0;
 
 const routes = {
@@ -27,17 +28,17 @@ const defenders = [
 ];
 
 document.addEventListener("keydown", (event) => {
-	if (event.key === "ArrowLeft" && !moving) {
+	if (event.key === "ArrowLeft" && !moving && !playFinished) {
 		selectedRoute = "left";
 		drawGame();
 	}
 
-	if (event.key === "ArrowRight" && !moving) {
+	if (event.key === "ArrowRight" && !moving && !playFinished) {
 		selectedRoute = "right";
 		drawGame();
 	}
 
-	if (event.code === "Space" && !moving) {
+	if (event.code === "Space" && !moving && !playFinished) {
 		event.preventDefault();
 		moving = true;
 		routeProgress = 0;
@@ -157,6 +158,7 @@ function updatePlayer() {
 		player.x = nextX;
 		player.y = nextY;
 		moving = false;
+		playFinished = true;
 		drawGame();
 
 		ctx.fillStyle = "white";
@@ -172,6 +174,7 @@ function updatePlayer() {
 		player.x = points[points.length - 1].x;
 		player.y = points[points.length - 1].y;
 		moving = false;
+		playFinished = true;
 	}
 
 	drawGame();
