@@ -21,6 +21,11 @@ const routes = {
 	]
 };
 
+const defenders = [
+	{ x: 330, y: 150 },
+	{ x: 330, y: 350 }
+];
+
 document.addEventListener("keydown", (event) => {
 	if (event.key === "ArrowLeft" && !moving) {
 		selectedRoute = "left";
@@ -118,13 +123,17 @@ function drawGame() {
 	drawRoute(routes.left, "#ffe66d", "LEFT ROUTE", "left");
 	drawRoute(routes.right, "#78ddff", "RIGHT ROUTE", "right");
 
-	drawDefender(330, 150);
-	drawDefender(330, 350);
+	defenders.forEach((defender) => drawDefender(defender.x, defender.y));
 	drawPlayer();
 
 	ctx.fillStyle = "white";
 	ctx.font = "16px Arial";
 	ctx.fillText(moving ? "Running..." : "Choose ← or →, then press SPACE", 250, 40);
+}
+
+function touchesDefender(x, y) {
+	const collisionRadius = 18 + 20;
+	return defenders.some((defender) => Math.hypot(x - defender.x, y - defender.y) < collisionRadius);
 }
 
 function updatePlayer() {
@@ -141,8 +150,23 @@ function updatePlayer() {
 	const start = points[segment];
 	const end = points[segment + 1];
 
-	player.x = start.x + (end.x - start.x) * segmentProgress;
-	player.y = start.y + (end.y - start.y) * segmentProgress;
+	const nextX = start.x + (end.x - start.x) * segmentProgress;
+	const nextY = start.y + (end.y - start.y) * segmentProgress;
+
+	if (touchesDefender(nextX, nextY)) {
+		player.x = nextX;
+		player.y = nextY;
+		moving = false;
+		drawGame();
+
+		ctx.fillStyle = "white";
+		ctx.font = "bold 24px Arial";
+		ctx.fillText("TACKLED!", 340, 250);
+		return;
+	}
+
+	player.x = nextX;
+	player.y = nextY;
 
 	if (routeProgress >= 1) {
 		player.x = points[points.length - 1].x;
