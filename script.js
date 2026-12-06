@@ -1,14 +1,18 @@
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
+const scoreDisplay = document.getElementById("scoreDisplay");
+const timerDisplay = document.getElementById("timerDisplay");
+
 let selectedRoute = "left";
 let player = { x: 100, y: 250 };
+let score = 0;
+let timeLeft = 60;
 let moving = false;
 let playFinished = false;
 let routeProgress = 0;
-let timeLeft = 30;
 let timerInterval = null;
-const timerDisplay = document.getElementById("timerDisplay");
+let resultMessage = "";
 
 const routes = {
 	left: [
@@ -26,8 +30,8 @@ const routes = {
 };
 
 const defenders = [
-	{ x: 330, y: 150 },
-	{ x: 330, y: 350 }
+	{ x: 480, y: 150 },
+	{ x: 430, y: 285 }
 ];
 
 document.addEventListener("keydown", (event) => {
@@ -60,25 +64,26 @@ function startTimer() {
 			return;
 		}
 
-		if (timeLeft > 0) {
-			timeLeft--;
-			if (timerDisplay) timerDisplay.textContent = `Time: ${timeLeft}`;
-		}
+		timeLeft--;
+		timerDisplay.textContent = `Time: ${timeLeft}`;
 
 		if (timeLeft <= 0) {
-			clearInterval(timerInterval);
-			timerInterval = null;
-			moving = false;
-			playFinished = true;
-			drawGame();
-
-			ctx.fillStyle = "white";
-			ctx.font = "bold 28px Arial";
-			ctx.textAlign = "center";
-			ctx.fillText("TIME UP!", canvas.width / 2, canvas.height / 2);
-			ctx.textAlign = "left";
+			finishPlay("TIME UP!");
 		}
 	}, 1000);
+}
+
+function finishPlay(message) {
+	moving = false;
+	playFinished = true;
+	resultMessage = message;
+
+	if (timerInterval) {
+		clearInterval(timerInterval);
+		timerInterval = null;
+	}
+
+	drawGame();
 }
 
 function drawField() {
@@ -140,17 +145,27 @@ function drawPlayer() {
 	ctx.textAlign = "left";
 }
 
-function drawDefender(x, y) {
+function drawDefender(defender) {
 	ctx.fillStyle = "#e84b4b";
 	ctx.beginPath();
-	ctx.arc(x, y, 20, 0, Math.PI * 2);
+	ctx.arc(defender.x, defender.y, 20, 0, Math.PI * 2);
 	ctx.fill();
 
 	ctx.fillStyle = "white";
 	ctx.font = "bold 11px Arial";
 	ctx.textAlign = "center";
-	ctx.fillText("DEF", x, y + 4);
+	ctx.fillText("DEF", defender.x, defender.y + 4);
 	ctx.textAlign = "left";
+}
+
+function touchesDefender(x, y) {
+	const playerRadius = 18;
+	const defenderRadius = 20;
+
+	return defenders.some((defender) => {
+		return Math.hypot(x - defender.x, y - defender.y)
+			< playerRadius + defenderRadius;
+	});
 }
 
 function drawGame() {
@@ -159,29 +174,37 @@ function drawGame() {
 	drawRoute(routes.left, "#ffe66d", "LEFT ROUTE", "left");
 	drawRoute(routes.right, "#78ddff", "RIGHT ROUTE", "right");
 
-	defenders.forEach((defender) => drawDefender(defender.x, defender.y));
+	defenders.forEach(drawDefender);
 	drawPlayer();
 
 	ctx.fillStyle = "white";
 	ctx.font = "16px Arial";
-	ctx.fillText(moving ? "Running..." : "Choose ← or →, then press SPACE", 250, 40);
-	ctx.fillText(`Time: ${timeLeft}`, 40, 40);
-}
+	ctx.fillText("Use ← or → to choose, then press SPACE", 245, 40);
 
-function touchesDefender(x, y) {
-	const collisionRadius = 18 + 20;
-	return defenders.some((defender) => Math.hypot(x - defender.x, y - defender.y) < collisionRadius);
+	if (resultMessage) {
+		ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+		ctx.fillRect(230, 205, 340, 80);
+
+		ctx.fillStyle = "white";
+		ctx.font = "bold 28px Arial";
+		ctx.textAlign = "center";
+		ctx.fillText(resultMessage, canvas.width / 2, 255);
+		ctx.textAlign = "left";
+	}
 }
 
 function updatePlayer() {
 	if (!moving) return;
 
-	const points = routes[selectedRoute];
-	routeProgress += 0.008;
+	routeProgress += 0.006;
 
-	const maxSegment = points.length - 1;
-	const scaledProgress = routeProgress * maxSegment;
-	const segment = Math.min(Math.floor(scaledProgress), maxSegment - 1);
+	const points = routes[selectedRoute];
+	const segmentCount = points.length - 1;
+	const scaledProgress = routeProgress * segmentCount;
+	const segment = Math.min(
+		Math.floor(scaledProgress),
+		segmentCount - 1
+	);
 	const segmentProgress = scaledProgress - segment;
 
 	const start = points[segment];
@@ -193,13 +216,7 @@ function updatePlayer() {
 	if (touchesDefender(nextX, nextY)) {
 		player.x = nextX;
 		player.y = nextY;
-		moving = false;
-		playFinished = true;
-		drawGame();
-
-		ctx.fillStyle = "white";
-		ctx.font = "bold 24px Arial";
-		ctx.fillText("TACKLED!", 340, 250);
+		finishPlay("TACKLED!");
 		return;
 	}
 
@@ -209,15 +226,14 @@ function updatePlayer() {
 	if (routeProgress >= 1) {
 		player.x = points[points.length - 1].x;
 		player.y = points[points.length - 1].y;
-		moving = false;
-		playFinished = true;
+		score += 10;
+		scoreDisplay.textContent = `Score: ${score}`;
+		finishPlay("TRY! +10 POINTS");
+		return;
 	}
 
 	drawGame();
-
-	if (moving) {
-		requestAnimationFrame(updatePlayer);
-	}
+	requestAnimationFrame(updatePlayer);
 }
 
 drawGame();
