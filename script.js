@@ -5,6 +5,7 @@ const scoreDisplay = document.getElementById("scoreDisplay");
 const timerDisplay = document.getElementById("timerDisplay");
 const levelDisplay = document.getElementById("levelDisplay");
 const nextLevelButton = document.getElementById("nextLevelButton");
+const pauseButton = document.getElementById("pauseButton");
 
 let selectedRoute = "left";
 let player = { x: 100, y: 250 };
@@ -12,6 +13,7 @@ let score = 0;
 let currentLevel = 1;
 let timeLeft = 60;
 let moving = false;
+let paused = false;
 let starting = false;
 let playFinished = false;
 let routeProgress = 0;
@@ -47,17 +49,17 @@ const hazard = { x: 520, y: 300, phase: 0 };
 let reachedTargets = [];
 
 document.addEventListener("keydown", (event) => {
-	if (event.key === "ArrowLeft" && !moving && !starting && !playFinished) {
+	if (event.key === "ArrowLeft" && !moving && !paused && !starting && !playFinished) {
 		selectedRoute = "left";
 		drawGame();
 	}
 
-	if (event.key === "ArrowRight" && !moving && !starting && !playFinished) {
+	if (event.key === "ArrowRight" && !moving && !paused && !starting && !playFinished) {
 		selectedRoute = "right";
 		drawGame();
 	}
 
-	if (event.code === "Space" && !moving && !playFinished && !starting) {
+	if (event.code === "Space" && !moving && !paused && !playFinished && !starting) {
 		event.preventDefault();
 		starting = true;
 		startTimer();
@@ -90,6 +92,29 @@ document.addEventListener("keydown", (event) => {
 	}
 });
 
+pauseButton.addEventListener("click", () => {
+	if (playFinished || starting || (!moving && !paused)) return;
+
+	paused = !paused;
+	pauseButton.textContent = paused ? "Resume" : "Pause";
+
+	if (paused) {
+		moving = false;
+		if (timerInterval) {
+			clearInterval(timerInterval);
+			timerInterval = null;
+		}
+		resultMessage = "PAUSED";
+	} else {
+		resultMessage = "";
+		startTimer();
+		moving = true;
+		requestAnimationFrame(updatePlayer);
+	}
+
+	drawGame();
+});
+
 nextLevelButton.addEventListener("click", () => {
 	currentLevel = 2;
 	levelDisplay.textContent = "Level: 2";
@@ -104,6 +129,8 @@ nextLevelButton.addEventListener("click", () => {
 	reachedTargets = [];
 	timeLeft = 60;
 	moving = false;
+	paused = false;
+	pauseButton.textContent = "Pause";
 	starting = false;
 	playFinished = false;
 	routeProgress = 0;
@@ -134,6 +161,8 @@ function startTimer() {
 
 function finishPlay(message) {
 	moving = false;
+	paused = false;
+	pauseButton.textContent = "Pause";
 	playFinished = true;
 	resultMessage = message;
 
