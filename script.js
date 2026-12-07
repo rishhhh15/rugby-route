@@ -24,6 +24,11 @@ let defenderDirection = 1;
 let audioContext = null;
 let soundMuted = false;
 
+function updateTimerDisplay() {
+	timerDisplay.textContent = `Time: ${timeLeft}`;
+	timerDisplay.style.color = timeLeft <= 10 ? "#ff4b4b" : "";
+}
+
 function playTone(frequency, duration) {
 	if (soundMuted) return;
 
@@ -177,7 +182,7 @@ nextLevelButton.addEventListener("click", () => {
 	routeProgress = 0;
 	resultMessage = "";
 
-	timerDisplay.textContent = "Time: 60";
+	updateTimerDisplay();
 	drawGame();
 });
 
@@ -192,7 +197,7 @@ function startTimer() {
 		}
 
 		timeLeft--;
-		timerDisplay.textContent = `Time: ${timeLeft}`;
+		updateTimerDisplay();
 
 		if (timeLeft <= 0) {
 			finishPlay("TIME UP!");
@@ -473,12 +478,13 @@ function updatePlayer() {
 		hazard.phase = 0;
 		hazard.y = 350;
 		timeLeft = 60;
-		timerDisplay.textContent = "Time: 60";
+		updateTimerDisplay();
 		if (timerInterval) {
 			clearInterval(timerInterval);
 			timerInterval = null;
 		}
 		resultMessage = "TARGET REACHED! Choose the other route.";
+		updateTimerDisplay();
 		drawGame();
 		return;
 	}
