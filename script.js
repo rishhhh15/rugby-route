@@ -429,6 +429,14 @@ function drawGame() {
 		drawDefender(defenders[1]);
 		drawTargets();
 		drawHazard();
+
+		ctx.fillStyle = "white";
+		ctx.font = "bold 16px Arial";
+		ctx.fillText(
+			`Targets reached: ${reachedTargets.length}/${level2Targets.length}`,
+			40,
+			55
+		);
 	}
 	drawPlayer();
 
