@@ -302,16 +302,56 @@ function drawRoute(points, color, label, routeName) {
 }
 
 function drawPlayer() {
+	ctx.save();
+	ctx.translate(player.x, player.y);
+
+	ctx.strokeStyle = "#17202a";
+	ctx.lineWidth = 5;
+	ctx.lineCap = "round";
+
+	ctx.beginPath();
+	ctx.moveTo(-5, 10);
+	ctx.lineTo(-11, 19);
+	ctx.moveTo(5, 10);
+	ctx.lineTo(12, 18);
+	ctx.stroke();
+
 	ctx.fillStyle = "#ffd447";
 	ctx.beginPath();
-	ctx.arc(player.x, player.y, 18, 0, Math.PI * 2);
+	ctx.ellipse(0, 2, 11, 14, 0, 0, Math.PI * 2);
 	ctx.fill();
 
-	ctx.fillStyle = "#17202a";
-	ctx.font = "bold 12px Arial";
-	ctx.textAlign = "center";
-	ctx.fillText("YOU", player.x, player.y + 4);
-	ctx.textAlign = "left";
+	ctx.fillStyle = "#f0b787";
+	ctx.beginPath();
+	ctx.arc(0, -16, 7, 0, Math.PI * 2);
+	ctx.fill();
+
+	ctx.strokeStyle = "#f0b787";
+	ctx.lineWidth = 4;
+	ctx.beginPath();
+	ctx.moveTo(-8, -2);
+	ctx.lineTo(-15, 4);
+	ctx.moveTo(8, -2);
+	ctx.lineTo(13, -8);
+	ctx.stroke();
+
+	ctx.save();
+	ctx.translate(15, -10);
+	ctx.rotate(-0.5);
+	ctx.fillStyle = "#7a3e18";
+	ctx.beginPath();
+	ctx.ellipse(0, 0, 8, 5, 0, 0, Math.PI * 2);
+	ctx.fill();
+
+	ctx.strokeStyle = "white";
+	ctx.lineWidth = 1;
+	ctx.beginPath();
+	ctx.moveTo(-3, 0);
+	ctx.lineTo(3, 0);
+	ctx.stroke();
+	ctx.restore();
+
+	ctx.restore();
 }
 
 function drawDefender(defender) {
