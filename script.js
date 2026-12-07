@@ -198,14 +198,18 @@ function drawTargets() {
 
 		ctx.fillStyle = reached ? "#ffd447" : "#58d68d";
 		ctx.beginPath();
-		ctx.arc(target.x, target.y, 16, 0, Math.PI * 2);
+		ctx.arc(target.x, target.y, 18, 0, Math.PI * 2);
 		ctx.fill();
 
 		ctx.fillStyle = "#17202a";
-		ctx.font = "bold 12px Arial";
+		ctx.font = "bold 13px Arial";
 		ctx.textAlign = "center";
-		ctx.fillText(reached ? "✓" : "TRY", target.x, target.y + 4);
+		ctx.fillText(reached ? "DONE" : "TRY", target.x, target.y + 4);
 		ctx.textAlign = "left";
+
+		ctx.fillStyle = "white";
+		ctx.font = "14px Arial";
+		ctx.fillText(`Target ${index + 1}`, target.x - 28, target.y - 26);
 	});
 }
 
