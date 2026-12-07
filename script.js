@@ -372,6 +372,12 @@ function updatePlayer() {
 		defenderDirection = 1;
 		hazard.phase = 0;
 		hazard.y = 350;
+		timeLeft = 60;
+		timerDisplay.textContent = "Time: 60";
+		if (timerInterval) {
+			clearInterval(timerInterval);
+			timerInterval = null;
+		}
 		resultMessage = "TARGET REACHED! Choose the other route.";
 		drawGame();
 		return;
