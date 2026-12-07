@@ -264,10 +264,11 @@ function drawGame() {
 
 	ctx.fillStyle = "white";
 	ctx.font = "16px Arial";
-	const instructions = currentLevel === 2 && reachedTargets.length > 0
-		? "Choose the other route, then press SPACE"
-		: "Use ← or → to choose, then press SPACE";
-	ctx.fillText(instructions, 245, 40);
+	ctx.fillText(
+		`Selected route: ${selectedRoute.toUpperCase()} — use ← or →, then SPACE`,
+		230,
+		40
+	);
 
 	if (resultMessage) {
 		ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
