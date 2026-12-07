@@ -10,6 +10,7 @@ const muteButton = document.getElementById("muteButton");
 const leftRouteButton = document.getElementById("leftRouteButton");
 const rightRouteButton = document.getElementById("rightRouteButton");
 const runButton = document.getElementById("runButton");
+const restartButton = document.getElementById("restartButton");
 
 let selectedRoute = "left";
 let player = { x: 100, y: 250 };
@@ -27,6 +28,8 @@ let defenderDirection = 1;
 let audioContext = null;
 let soundMuted = false;
 let tackleFlash = 0;
+let countdownInterval = null;
+let animationFrameId = null;
 
 function updateTimerDisplay() {
 	timerDisplay.textContent = `Time: ${timeLeft}`;
@@ -97,6 +100,12 @@ const hazard = { x: 520, y: 300, phase: 0 };
 let reachedTargets = [];
 
 document.addEventListener("keydown", (event) => {
+	if (event.key.toLowerCase() === "r") {
+		event.preventDefault();
+		restartLevel();
+		return;
+	}
+
 	if (event.key === "ArrowLeft" && !moving && !paused && !starting && !playFinished) {
 		selectedRoute = "left";
 		drawGame();
@@ -109,36 +118,7 @@ document.addEventListener("keydown", (event) => {
 
 	if (event.code === "Space" && !moving && !paused && !playFinished && !starting) {
 		event.preventDefault();
-		starting = true;
-		startTimer();
-
-		let count = 3;
-		resultMessage = `Starting in ${count}...`;
-		playTone(440, 0.15);
-		drawGame();
-
-		const countdown = setInterval(() => {
-			count--;
-
-			if (playFinished) {
-				clearInterval(countdown);
-				starting = false;
-				return;
-			}
-
-			if (count > 0) {
-				resultMessage = `Starting in ${count}...`;
-				playTone(440, 0.15);
-				drawGame();
-			} else {
-				clearInterval(countdown);
-				resultMessage = "";
-				starting = false;
-				moving = true;
-				routeProgress = 0;
-				requestAnimationFrame(updatePlayer);
-			}
-		}, 1000);
+		startRun();
 	}
 });
 
@@ -157,14 +137,10 @@ rightRouteButton.addEventListener("click", () => {
 });
 
 runButton.addEventListener("click", () => {
-	if (!moving && !playFinished && !starting && !paused) {
-		document.dispatchEvent(new KeyboardEvent("keydown", {
-			key: " ",
-			code: "Space",
-			bubbles: true
-		}));
-	}
+	startRun();
 });
+
+restartButton.addEventListener("click", restartLevel);
 
 pauseButton.addEventListener("click", () => {
 	if (playFinished || starting || (!moving && !paused)) return;
@@ -174,6 +150,10 @@ pauseButton.addEventListener("click", () => {
 
 	if (paused) {
 		moving = false;
+		if (animationFrameId !== null) {
+			cancelAnimationFrame(animationFrameId);
+			animationFrameId = null;
+		}
 		if (timerInterval) {
 			clearInterval(timerInterval);
 			timerInterval = null;
@@ -183,7 +163,7 @@ pauseButton.addEventListener("click", () => {
 		resultMessage = "";
 		startTimer();
 		moving = true;
-		requestAnimationFrame(updatePlayer);
+		animationFrameId = requestAnimationFrame(updatePlayer);
 	}
 
 	drawGame();
@@ -193,26 +173,90 @@ nextLevelButton.addEventListener("click", () => {
 	currentLevel = 2;
 	levelDisplay.textContent = "Level: 2";
 	nextLevelButton.hidden = true;
+	resetLevelState();
+});
 
+function startRun() {
+	if (moving || playFinished || starting || paused) return;
+
+	starting = true;
+	startTimer();
+
+	let count = 3;
+	resultMessage = `Starting in ${count}...`;
+	playTone(440, 0.15);
+	drawGame();
+
+	countdownInterval = setInterval(() => {
+		count--;
+
+		if (playFinished) {
+			clearInterval(countdownInterval);
+			countdownInterval = null;
+			starting = false;
+			return;
+		}
+
+		if (count > 0) {
+			resultMessage = `Starting in ${count}...`;
+			playTone(440, 0.15);
+			drawGame();
+		} else {
+			clearInterval(countdownInterval);
+			countdownInterval = null;
+			resultMessage = "";
+			starting = false;
+			moving = true;
+			routeProgress = 0;
+			animationFrameId = requestAnimationFrame(updatePlayer);
+		}
+	}, 1000);
+}
+
+function restartLevel() {
+	resetLevelState();
+}
+
+function resetLevelState() {
+	if (timerInterval !== null) {
+		clearInterval(timerInterval);
+		timerInterval = null;
+	}
+	if (countdownInterval !== null) {
+		clearInterval(countdownInterval);
+		countdownInterval = null;
+	}
+	if (animationFrameId !== null) {
+		cancelAnimationFrame(animationFrameId);
+		animationFrameId = null;
+	}
+
+	defenders[0].x = 480;
+	defenders[0].y = 150;
+	defenders[1].x = 430;
 	defenders[1].y = 285;
 	defenderDirection = 1;
-	hazard.phase = 0;
+	hazard.x = 520;
 	hazard.y = 350;
+	hazard.phase = 0;
 	player = { x: 100, y: 250 };
 	selectedRoute = "left";
 	reachedTargets = [];
+	score = 0;
+	scoreDisplay.textContent = "Score: 0";
 	timeLeft = 60;
 	moving = false;
 	paused = false;
-	pauseButton.textContent = "Pause";
 	starting = false;
 	playFinished = false;
 	routeProgress = 0;
 	resultMessage = "";
-
+	tackleFlash = 0;
+	pauseButton.textContent = "Pause";
+	nextLevelButton.hidden = true;
 	updateTimerDisplay();
 	drawGame();
-});
+}
 
 function startTimer() {
 	if (timerInterval) return;
@@ -246,6 +290,15 @@ function finishPlay(message) {
 		clearInterval(timerInterval);
 		timerInterval = null;
 	}
+	if (countdownInterval !== null) {
+		clearInterval(countdownInterval);
+		countdownInterval = null;
+	}
+	if (animationFrameId !== null) {
+		cancelAnimationFrame(animationFrameId);
+		animationFrameId = null;
+	}
+	starting = false;
 
 	if (message.startsWith("TRY!")) {
 		resultMessage = `LEVEL ${currentLevel} COMPLETE!`;
@@ -449,7 +502,7 @@ function drawGame() {
 	);
 	ctx.fillStyle = "white";
 	ctx.font = "14px Arial";
-	ctx.fillText("← / →: choose route    SPACE: run    Pause: stop", 250, 465);
+	ctx.fillText("← / →: choose route    SPACE: run    R: restart", 250, 465);
 
 	if (resultMessage) {
 		ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
@@ -482,6 +535,7 @@ function drawGame() {
 }
 
 function updatePlayer() {
+	animationFrameId = null;
 	if (!moving) return;
 
 	if (currentLevel === 2) {
@@ -573,7 +627,7 @@ function updatePlayer() {
 	}
 
 	drawGame();
-	requestAnimationFrame(updatePlayer);
+	animationFrameId = requestAnimationFrame(updatePlayer);
 }
 
 drawGame();

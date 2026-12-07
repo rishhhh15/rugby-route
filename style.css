@@ -34,3 +34,20 @@ canvas {
 	gap: 8px;
 	margin-top: 10px;
 }
+
+button {
+	padding: 8px 12px;
+	border: 0;
+	border-radius: 4px;
+	font-weight: bold;
+	cursor: pointer;
+}
+
+.restart-button {
+	background: #ffd447;
+	color: #17202a;
+}
+
+.restart-button:hover {
+	background: #ffe66d;
+}
