@@ -26,6 +26,7 @@ let resultMessage = "";
 let defenderDirection = 1;
 let audioContext = null;
 let soundMuted = false;
+let tackleFlash = 0;
 
 function updateTimerDisplay() {
 	timerDisplay.textContent = `Time: ${timeLeft}`;
@@ -238,6 +239,7 @@ function finishPlay(message) {
 	pauseButton.textContent = "Pause";
 	playFinished = true;
 	resultMessage = message;
+	if (message === "TACKLED!") tackleFlash = 1;
 	playTone(message.startsWith("TRY!") ? 880 : 220, 0.35);
 
 	if (timerInterval) {
@@ -422,6 +424,12 @@ function drawGame() {
 				: "A defender stopped the run";
 		ctx.fillText(reason, canvas.width / 2, 265);
 		ctx.textAlign = "left";
+	}
+
+	if (tackleFlash > 0) {
+		ctx.fillStyle = `rgba(255, 0, 0, ${0.25 * tackleFlash})`;
+		ctx.fillRect(0, 0, canvas.width, canvas.height);
+		tackleFlash = 0;
 	}
 }
 
