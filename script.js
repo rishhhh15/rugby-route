@@ -6,6 +6,7 @@ const timerDisplay = document.getElementById("timerDisplay");
 const levelDisplay = document.getElementById("levelDisplay");
 const nextLevelButton = document.getElementById("nextLevelButton");
 const pauseButton = document.getElementById("pauseButton");
+const muteButton = document.getElementById("muteButton");
 
 let selectedRoute = "left";
 let player = { x: 100, y: 250 };
@@ -21,8 +22,11 @@ let timerInterval = null;
 let resultMessage = "";
 let defenderDirection = 1;
 let audioContext = null;
+let soundMuted = false;
 
 function playTone(frequency, duration) {
+	if (soundMuted) return;
+
 	const AudioContextClass = window.AudioContext || window.webkitAudioContext;
 	if (!AudioContextClass) return;
 
@@ -50,6 +54,11 @@ function playTone(frequency, duration) {
 	oscillator.start();
 	oscillator.stop(audioContext.currentTime + duration);
 }
+
+muteButton.addEventListener("click", () => {
+	soundMuted = !soundMuted;
+	muteButton.textContent = soundMuted ? "Unmute" : "Mute";
+});
 
 const routes = {
 	left: [
