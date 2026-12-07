@@ -20,6 +20,36 @@ let routeProgress = 0;
 let timerInterval = null;
 let resultMessage = "";
 let defenderDirection = 1;
+let audioContext = null;
+
+function playTone(frequency, duration) {
+	const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+	if (!AudioContextClass) return;
+
+	if (!audioContext) {
+		audioContext = new AudioContextClass();
+	}
+
+	if (audioContext.state === "suspended") {
+		audioContext.resume();
+	}
+
+	const oscillator = audioContext.createOscillator();
+	const gain = audioContext.createGain();
+
+	oscillator.frequency.value = frequency;
+	gain.gain.setValueAtTime(0.12, audioContext.currentTime);
+	gain.gain.exponentialRampToValueAtTime(
+		0.001,
+		audioContext.currentTime + duration
+	);
+
+	oscillator.connect(gain);
+	gain.connect(audioContext.destination);
+
+	oscillator.start();
+	oscillator.stop(audioContext.currentTime + duration);
+}
 
 const routes = {
 	left: [
@@ -66,6 +96,7 @@ document.addEventListener("keydown", (event) => {
 
 		let count = 3;
 		resultMessage = `Starting in ${count}...`;
+		playTone(440, 0.15);
 		drawGame();
 
 		const countdown = setInterval(() => {
@@ -79,6 +110,7 @@ document.addEventListener("keydown", (event) => {
 
 			if (count > 0) {
 				resultMessage = `Starting in ${count}...`;
+				playTone(440, 0.15);
 				drawGame();
 			} else {
 				clearInterval(countdown);
@@ -165,6 +197,7 @@ function finishPlay(message) {
 	pauseButton.textContent = "Pause";
 	playFinished = true;
 	resultMessage = message;
+	playTone(message.startsWith("TRY!") ? 880 : 220, 0.35);
 
 	if (timerInterval) {
 		clearInterval(timerInterval);
