@@ -27,3 +27,10 @@ canvas {
 	border: 3px solid white;
 	background: #258447;
 }
+
+.game-controls {
+	display: flex;
+	justify-content: center;
+	gap: 8px;
+	margin-top: 10px;
+}

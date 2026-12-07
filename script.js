@@ -7,6 +7,9 @@ const levelDisplay = document.getElementById("levelDisplay");
 const nextLevelButton = document.getElementById("nextLevelButton");
 const pauseButton = document.getElementById("pauseButton");
 const muteButton = document.getElementById("muteButton");
+const leftRouteButton = document.getElementById("leftRouteButton");
+const rightRouteButton = document.getElementById("rightRouteButton");
+const runButton = document.getElementById("runButton");
 
 let selectedRoute = "left";
 let player = { x: 100, y: 250 };
@@ -135,6 +138,30 @@ document.addEventListener("keydown", (event) => {
 				requestAnimationFrame(updatePlayer);
 			}
 		}, 1000);
+	}
+});
+
+leftRouteButton.addEventListener("click", () => {
+	if (!moving && !playFinished && !starting && !paused) {
+		selectedRoute = "left";
+		drawGame();
+	}
+});
+
+rightRouteButton.addEventListener("click", () => {
+	if (!moving && !playFinished && !starting && !paused) {
+		selectedRoute = "right";
+		drawGame();
+	}
+});
+
+runButton.addEventListener("click", () => {
+	if (!moving && !playFinished && !starting && !paused) {
+		document.dispatchEvent(new KeyboardEvent("keydown", {
+			key: " ",
+			code: "Space",
+			bubbles: true
+		}));
 	}
 });
 
