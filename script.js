@@ -16,6 +16,7 @@ let playFinished = false;
 let routeProgress = 0;
 let timerInterval = null;
 let resultMessage = "";
+let defenderDirection = 1;
 
 const routes = {
 	left: [
@@ -70,6 +71,8 @@ nextLevelButton.addEventListener("click", () => {
 	levelDisplay.textContent = "Level: 2";
 	nextLevelButton.hidden = true;
 
+	defenders[1].y = 285;
+	defenderDirection = 1;
 	player = { x: 100, y: 250 };
 	selectedRoute = "left";
 	reachedTargets = [];
@@ -231,12 +234,13 @@ function touchesHazard(x, y) {
 }
 
 function touchesDefender(x, y) {
-	if (currentLevel !== 1) return false;
-
 	const playerRadius = 18;
 	const defenderRadius = 20;
+	const activeDefenders = currentLevel === 1
+		? defenders
+		: [defenders[1]];
 
-	return defenders.some((defender) => {
+	return activeDefenders.some((defender) => {
 		return Math.hypot(x - defender.x, y - defender.y)
 			< playerRadius + defenderRadius;
 	});
@@ -250,6 +254,7 @@ function drawGame() {
 
 	if (currentLevel === 1) defenders.forEach(drawDefender);
 	if (currentLevel === 2) {
+		drawDefender(defenders[1]);
 		drawTargets();
 		drawHazard();
 	}
@@ -288,6 +293,15 @@ function drawGame() {
 
 function updatePlayer() {
 	if (!moving) return;
+
+	if (currentLevel === 2) {
+		const movingDefender = defenders[1];
+		movingDefender.y += defenderDirection * 1.5;
+
+		if (movingDefender.y > 330 || movingDefender.y < 240) {
+			defenderDirection *= -1;
+		}
+	}
 
 	routeProgress += 0.006;
 
