@@ -42,7 +42,7 @@ const level2Targets = [
 	{ x: 690, y: 150 },
 	{ x: 690, y: 350 }
 ];
-const hazard = { x: 520, y: 300 };
+const hazard = { x: 520, y: 300, phase: 0 };
 let reachedTargets = [];
 
 document.addEventListener("keydown", (event) => {
@@ -73,6 +73,8 @@ nextLevelButton.addEventListener("click", () => {
 
 	defenders[1].y = 285;
 	defenderDirection = 1;
+	hazard.phase = 0;
+	hazard.y = 350;
 	player = { x: 100, y: 250 };
 	selectedRoute = "left";
 	reachedTargets = [];
@@ -366,6 +368,10 @@ function updatePlayer() {
 
 		player = { x: 100, y: 250 };
 		routeProgress = 0;
+		defenders[1].y = 285;
+		defenderDirection = 1;
+		hazard.phase = 0;
+		hazard.y = 350;
 		resultMessage = "TARGET REACHED! Choose the other route.";
 		drawGame();
 		return;
