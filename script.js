@@ -323,6 +323,9 @@ function drawGame() {
 		230,
 		40
 	);
+	ctx.fillStyle = "white";
+	ctx.font = "14px Arial";
+	ctx.fillText("← / →: choose route    SPACE: run    Pause: stop", 250, 465);
 
 	if (resultMessage) {
 		ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
