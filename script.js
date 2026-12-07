@@ -12,6 +12,7 @@ let score = 0;
 let currentLevel = 1;
 let timeLeft = 60;
 let moving = false;
+let starting = false;
 let playFinished = false;
 let routeProgress = 0;
 let timerInterval = null;
@@ -46,23 +47,46 @@ const hazard = { x: 520, y: 300, phase: 0 };
 let reachedTargets = [];
 
 document.addEventListener("keydown", (event) => {
-	if (event.key === "ArrowLeft" && !moving && !playFinished) {
+	if (event.key === "ArrowLeft" && !moving && !starting && !playFinished) {
 		selectedRoute = "left";
 		drawGame();
 	}
 
-	if (event.key === "ArrowRight" && !moving && !playFinished) {
+	if (event.key === "ArrowRight" && !moving && !starting && !playFinished) {
 		selectedRoute = "right";
 		drawGame();
 	}
 
-	if (event.code === "Space" && !moving && !playFinished) {
+	if (event.code === "Space" && !moving && !playFinished && !starting) {
 		event.preventDefault();
-		resultMessage = "";
-		moving = true;
-		routeProgress = 0;
+		starting = true;
 		startTimer();
-		requestAnimationFrame(updatePlayer);
+
+		let count = 3;
+		resultMessage = `Starting in ${count}...`;
+		drawGame();
+
+		const countdown = setInterval(() => {
+			count--;
+
+			if (playFinished) {
+				clearInterval(countdown);
+				starting = false;
+				return;
+			}
+
+			if (count > 0) {
+				resultMessage = `Starting in ${count}...`;
+				drawGame();
+			} else {
+				clearInterval(countdown);
+				resultMessage = "";
+				starting = false;
+				moving = true;
+				routeProgress = 0;
+				requestAnimationFrame(updatePlayer);
+			}
+		}, 1000);
 	}
 });
 
@@ -80,6 +104,7 @@ nextLevelButton.addEventListener("click", () => {
 	reachedTargets = [];
 	timeLeft = 60;
 	moving = false;
+	starting = false;
 	playFinished = false;
 	routeProgress = 0;
 	resultMessage = "";
