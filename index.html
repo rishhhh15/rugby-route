@@ -7,26 +7,65 @@
 	<link rel="stylesheet" href="style.css">
 </head>
 <body>
-	<main class="game-container">
-		<h1>Rugby Route</h1>
-		<div class="game-info">
-			<span id="scoreDisplay">Score: 0</span>
-			<span id="levelDisplay">Level: 1</span>
-			<span id="timerDisplay">Time: 60</span>
-		</div>
-		<canvas id="gameCanvas" width="800" height="500">
-			Your browser does not support HTML5 Canvas.
-		</canvas>
-		<div class="game-controls">
-			<button id="leftRouteButton" type="button">Left Route</button>
-			<button id="rightRouteButton" type="button">Right Route</button>
-			<button id="runButton" type="button">Run</button>
-			<button id="restartButton" class="restart-button" type="button">RESTART</button>
-		</div>
-		<button id="pauseButton" type="button">Pause</button>
-		<button id="muteButton" type="button">Mute</button>
-		<button id="nextLevelButton" type="button" hidden>Next Level</button>
-		<p>Choose your route and avoid the defenders!</p>
+	<main class="app-shell">
+		<header class="site-header">
+			<a class="brand" href="#home" aria-label="Rugby Route home">
+				<span class="brand-mark" aria-hidden="true">RR</span>
+				<span class="brand-copy"><strong>RUGBY ROUTE</strong><small>READ THE LINE. FIND THE GAP.</small></span>
+			</a>
+			<button id="muteButton" class="sound-toggle" type="button" aria-pressed="false" aria-label="Sound is on. Click to turn sound off.">SOUND ON</button>
+		</header>
+
+		<section id="homeScreen" class="home-screen app-screen" aria-labelledby="homeTitle">
+			<div class="home-hero">
+				<div class="hero-copy">
+					<p class="eyebrow"><span></span> THE MATCH STARTS WITH A CHOICE</p>
+					<h1 id="homeTitle">RUGBY<br><em>ROUTE</em></h1>
+					<p class="hero-description">Read the defensive line. Commit to your route. Carry the ball over the try line.</p>
+					<div class="hero-actions">
+						<button id="playGameButton" class="button button-primary" type="button">PLAY GAME <span aria-hidden="true">→</span></button>
+						<button id="selectLevelButton" class="button button-secondary" type="button">SELECT LEVEL</button>
+					</div>
+					<div class="hero-meta"><span><i></i> TWO PLAYABLE LEVELS</span><span>NO INSTALL REQUIRED</span></div>
+				</div>
+				<div class="hero-art" aria-hidden="true">
+					<div class="stadium-lights lights-left"></div><div class="stadium-lights lights-right"></div>
+					<div class="hero-stands"></div><div class="hero-pitch"><span class="pitch-halfway"></span><span class="pitch-arc"></span><span class="pitch-tryline"></span></div>
+					<div class="hero-player"><span></span></div><div class="hero-defender defender-one"></div><div class="hero-defender defender-two"></div>
+					<div class="hero-art-label"><span>80'</span><span>MAKE YOUR MOVE</span></div>
+				</div>
+			</div>
+			<div class="home-info-grid">
+				<article class="info-card"><p class="eyebrow">01 / THE PLAY</p><h2>Choose your line.</h2><p>Pick a left or right route through the defensive formation. Reach the try line to score.</p><button id="homeHowButton" class="text-button" type="button">HOW TO PLAY <span aria-hidden="true">↗</span></button></article>
+				<article class="info-card"><p class="eyebrow">02 / CONTROLS</p><h2>Simple. Decisive.</h2><dl class="controls-list"><div><dt>Choose a route</dt><dd>← / →</dd></div><div><dt>Start your run</dt><dd>SPACE</dd></div><div><dt>Pause / resume</dt><dd>P / ESC</dd></div><div><dt>Restart level</dt><dd>R</dd></div></dl></article>
+				<article class="info-card level-teaser"><p class="eyebrow">THE FIXTURE</p><h2>Two different tests.</h2><p><strong>Training Ground</strong> lets you learn the lanes. <strong>Final Whistle</strong> adds a moving defender, a hazard, and two tries to complete.</p><button id="homeLevelButton" class="text-button" type="button">VIEW LEVELS <span aria-hidden="true">↗</span></button></article>
+			</div>
+			<footer class="page-footer"><span>RUGBY ROUTE <b>·</b> G0213</span><span>READ THE GAME. RUN THE GAP.</span></footer>
+		</section>
+
+		<section id="levelScreen" class="subscreen app-screen" aria-labelledby="levelTitle" hidden>
+					<button id="levelHomeButton" class="back-link" type="button">← BACK HOME</button>
+			<p class="eyebrow">CHOOSE YOUR FIXTURE</p><h1 id="levelTitle" class="page-title">Pick your <em>challenge.</em></h1>
+			<div class="level-grid">
+				<button class="level-card is-selected" id="levelOneButton" type="button" aria-pressed="true"><span class="level-number">01</span><span class="level-tag">TRAINING GROUND</span><strong>Find your feet.</strong><span class="level-detail">A clear introduction. Two static defenders, two routes, one try line.</span><span class="level-card-footer">60 SECONDS <span>SELECTED ✓</span></span></button>
+				<button class="level-card" id="levelTwoButton" type="button" aria-pressed="false"><span class="level-number">02</span><span class="level-tag">FINAL WHISTLE</span><strong>Beat the line.</strong><span class="level-detail">A roaming defender and a field hazard. Score on both routes before time runs out.</span><span class="level-card-footer">60 SECONDS PER TRY <span>SELECT</span></span></button>
+			</div>
+			<div class="subscreen-actions"><button id="startSelectedLevelButton" class="button button-primary" type="button">START LEVEL 1 <span aria-hidden="true">→</span></button><button id="levelHowButton" class="button button-secondary" type="button">HOW TO PLAY</button></div>
+		</section>
+
+		<section id="howScreen" class="subscreen app-screen" aria-labelledby="howTitle" hidden>
+					<button id="howHomeButton" class="back-link" type="button">← BACK HOME</button><p class="eyebrow">THE MATCH PLAN</p><h1 id="howTitle" class="page-title">Read it. <em>Run it.</em></h1>
+			<div class="how-grid"><article class="how-card"><span>01</span><h2>Read the routes</h2><p>Choose the highlighted left or right line before the countdown begins. The dotted route shows the alternative.</p></article><article class="how-card"><span>02</span><h2>Beat the defenders</h2><p>Your runner follows the selected path. Avoid red defenders and, in Level 2, the orange hazard.</p></article><article class="how-card"><span>03</span><h2>Score the tries</h2><p>Cross the goal line to score. Complete both routes in Level 2 before either 60-second attempt expires.</p></article></div>
+			<div class="how-controls"><strong>KEYBOARD</strong><span>← / → Select route</span><span>SPACE Start run</span><span>P or ESC Pause</span><span>R Restart</span></div>
+			<button id="howPlayButton" class="button button-primary" type="button">CHOOSE A LEVEL <span aria-hidden="true">→</span></button>
+		</section>
+
+		<section id="gameScreen" class="game-screen app-screen" aria-label="Rugby Route match" hidden>
+			<div class="match-topbar"><button id="gameHomeButton" class="back-link" type="button">← HOME</button><div class="match-stats"><div class="stat-block"><span>FIXTURE</span><strong id="levelDisplay">LEVEL 1</strong></div><div class="stat-block"><span>TRIES</span><strong id="scoreDisplay">0</strong></div><div class="stat-block timer-stat"><span>TIME</span><strong id="timerDisplay">60</strong></div><button id="pauseButton" class="button button-pause" type="button" disabled>Ⅱ <span>PAUSE</span></button></div></div>
+			<div class="field-frame"><canvas id="gameCanvas" width="800" height="500" aria-label="Rugby field. The gold runner carries the ball toward the try line; red players are defenders." role="img">Your browser does not support HTML5 Canvas.</canvas><div id="gameOverlay" class="game-overlay" hidden><div class="overlay-card"><p id="overlayKicker" class="eyebrow">MATCH UPDATE</p><h2 id="overlayTitle">Ready?</h2><p id="overlayMessage"></p><div class="overlay-actions"><button id="overlayPrimaryButton" class="button button-primary" type="button">CONTINUE</button><button id="overlayRestartButton" class="button button-secondary" type="button">RESTART</button><button id="overlayHomeButton" class="text-button" type="button">RETURN HOME</button></div></div></div></div>
+			<div class="match-bottom"><div class="route-picks"><span class="eyebrow">CALL YOUR ROUTE</span><button id="leftRouteButton" class="route-button route-left is-selected" type="button" aria-pressed="true"><span class="route-key">←</span><span><strong>LEFT</strong><small>TOP CHANNEL</small></span></button><button id="rightRouteButton" class="route-button route-right" type="button" aria-pressed="false"><span class="route-key">→</span><span><strong>RIGHT</strong><small>BOTTOM CHANNEL</small></span></button></div><div class="match-feedback"><span class="eyebrow">MATCH COMMS</span><p id="gameFeedback" role="status" aria-live="polite">Select a route, then press Space or Run.</p><button id="runButton" class="button button-primary run-button" type="button">RUN PLAY <span aria-hidden="true">→</span></button></div></div>
+			<div class="match-footer"><span>← / → SELECT <b>·</b> SPACE RUN <b>·</b> P PAUSE <b>·</b> R RESTART</span><span id="targetProgress">LEVEL 1 / TRAINING</span></div>
+		</section>
 	</main>
 	<script src="script.js"></script>
 </body>
