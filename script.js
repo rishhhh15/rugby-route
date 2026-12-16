@@ -180,7 +180,6 @@ function startRun() {
 	if (moving || playFinished || starting || paused) return;
 
 	starting = true;
-	startTimer();
 
 	let count = 3;
 	resultMessage = `Starting in ${count}...`;
@@ -208,6 +207,7 @@ function startRun() {
 			starting = false;
 			moving = true;
 			routeProgress = 0;
+			startTimer();
 			animationFrameId = requestAnimationFrame(updatePlayer);
 		}
 	}, 1000);
