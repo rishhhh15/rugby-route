@@ -1,4 +1,4 @@
-﻿const canvas = document.getElementById("gameCanvas");
+const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
 const homeScreen = document.getElementById("homeScreen");
@@ -6,6 +6,7 @@ const levelScreen = document.getElementById("levelScreen");
 const howScreen = document.getElementById("howScreen");
 const gameScreen = document.getElementById("gameScreen");
 const gameOverlay = document.getElementById("gameOverlay");
+const overlayCard = document.getElementById("overlayCard");
 const overlayKicker = document.getElementById("overlayKicker");
 const overlayTitle = document.getElementById("overlayTitle");
 const overlayMessage = document.getElementById("overlayMessage");
@@ -22,40 +23,17 @@ const muteButton = document.getElementById("muteButton");
 const leftRouteButton = document.getElementById("leftRouteButton");
 const rightRouteButton = document.getElementById("rightRouteButton");
 const runButton = document.getElementById("runButton");
-const levelOneButton = document.getElementById("levelOneButton");
-const levelTwoButton = document.getElementById("levelTwoButton");
+const levelGrid = document.getElementById("levelGrid");
+const progressionSummary = document.getElementById("progressionSummary");
 const startSelectedLevelButton = document.getElementById("startSelectedLevelButton");
 
 const FIELD_WIDTH = 800;
 const FIELD_HEIGHT = 500;
-const RUN_SECONDS = 60;
 const PLAYER_RADIUS = 18;
 const DEFENDER_RADIUS = 20;
+const STORAGE_KEY = "rugby-route-progress-v1";
 
-let selectedRoute = "left";
-let player = { x: 100, y: 250 };
-let score = 0;
-let currentLevel = 1;
-let selectedLevel = 1;
-let timeLeft = RUN_SECONDS;
-let moving = false;
-let paused = false;
-let starting = false;
-let playFinished = false;
-let routeProgress = 0;
-let timerInterval = null;
-let resultMessage = "";
-let defenderDirection = 1;
-let audioContext = null;
-let soundMuted = false;
-let countdownInterval = null;
-let animationFrameId = null;
-let previousFrameTime = null;
-let activeOverlay = "";
-let currentView = "home";
-let dpr = 1;
-
-const routes = {
+const DEFAULT_ROUTES = {
 	left: [
 		{ x: 100, y: 250 },
 		{ x: 220, y: 250 },
@@ -70,16 +48,324 @@ const routes = {
 	]
 };
 
-const defenders = [
-	{ x: 500, y: 200 },
-	{ x: 430, y: 300 }
+const LEVELS = [
+	{
+		id: 1,
+		tag: "TRAINING GROUND",
+		title: "Find your feet.",
+		objective: "A clear introduction. Two static defenders, two routes, one try line.",
+		footerLabel: "60 SECONDS",
+		timerSeconds: 60,
+		runSpeed: 0.36,
+		scorePerTry: 10,
+		completionMode: "any-try",
+		routes: DEFAULT_ROUTES,
+		defenders: [
+			{ x: 500, y: 200 },
+			{ x: 430, y: 300 }
+		],
+		hazards: [],
+		targets: [],
+		introFeedback: "Training Ground: read the routes and carry the ball over the try line."
+	},
+	{
+		id: 2,
+		tag: "FINAL WHISTLE",
+		title: "Beat the line.",
+		objective: "A roaming defender and a field hazard. Score on both routes before time runs out.",
+		footerLabel: "60S PER TRY",
+		timerSeconds: 60,
+		runSpeed: 0.36,
+		scorePerTry: 10,
+		completionMode: "all-targets",
+		routes: DEFAULT_ROUTES,
+		defenders: [
+			{ x: 430, y: 300, resetY: 285, axis: "y", min: 240, max: 330, speed: 90, dir: 1 }
+		],
+		hazards: [
+			{ x: 520, y: 260, radius: 22 }
+		],
+		targets: [
+			{ id: "try-left", route: "left", x: 690, y: 150, label: "TRY", kind: "try" },
+			{ id: "try-right", route: "right", x: 690, y: 350, label: "TRY", kind: "try" }
+		],
+		introFeedback: "Final Whistle: score once on each route. Watch the defender and hazard."
+	},
+	{
+		id: 3,
+		tag: "DEFENSIVE FORMATION",
+		title: "Thread the gap.",
+		objective: "A tight four-defender wall with narrow lanes and static hazards. Complete both curved routes.",
+		footerLabel: "55S PER TRY",
+		timerSeconds: 55,
+		runSpeed: 0.38,
+		scorePerTry: 15,
+		completionMode: "all-targets",
+		routes: {
+			left: [
+				{ x: 100, y: 250 },
+				{ x: 205, y: 250 },
+				{ x: 295, y: 140 },
+				{ x: 465, y: 140 },
+				{ x: 560, y: 215 },
+				{ x: 690, y: 140 }
+			],
+			right: [
+				{ x: 100, y: 250 },
+				{ x: 205, y: 250 },
+				{ x: 300, y: 360 },
+				{ x: 470, y: 360 },
+				{ x: 560, y: 290 },
+				{ x: 690, y: 360 }
+			]
+		},
+		defenders: [
+			{ x: 380, y: 250 },
+			{ x: 490, y: 80 },
+			{ x: 490, y: 420 },
+			{ x: 615, y: 250 }
+		],
+		hazards: [
+			{ x: 410, y: 195, radius: 20 },
+			{ x: 410, y: 305, radius: 20 }
+		],
+		targets: [
+			{ id: "try-left", route: "left", x: 690, y: 140, label: "TRY", kind: "try" },
+			{ id: "try-right", route: "right", x: 690, y: 360, label: "TRY", kind: "try" }
+		],
+		introFeedback: "Defensive Formation: thread the narrow gaps on both curved routes."
+	},
+	{
+		id: 4,
+		tag: "BREAKING THE LINE",
+		title: "Time your break.",
+		objective: "Multiple moving defenders shift the gaps while timed hazards pulse across the lanes.",
+		footerLabel: "50S PER TRY",
+		timerSeconds: 50,
+		runSpeed: 0.40,
+		scorePerTry: 20,
+		completionMode: "all-targets",
+		routes: {
+			left: [
+				{ x: 100, y: 250 },
+				{ x: 210, y: 250 },
+				{ x: 310, y: 130 },
+				{ x: 690, y: 130 }
+			],
+			right: [
+				{ x: 100, y: 250 },
+				{ x: 210, y: 250 },
+				{ x: 310, y: 370 },
+				{ x: 690, y: 370 }
+			]
+		},
+		defenders: [
+			{ x: 390, y: 195, axis: "y", min: 172, max: 240, speed: 70, dir: 1 },
+			{ x: 545, y: 305, axis: "y", min: 260, max: 328, speed: 75, dir: -1 },
+			{ x: 470, y: 250, axis: "x", min: 410, max: 530, speed: 68, dir: 1 }
+		],
+		hazards: [
+			{ x: 585, y: 130, radius: 22, timed: true, cycle: 4.5, activeStart: 2.8, activeEnd: 4.3 },
+			{ x: 365, y: 370, radius: 22, timed: true, cycle: 4.5, activeStart: 2.2, activeEnd: 3.7 }
+		],
+		targets: [
+			{ id: "try-left", route: "left", x: 690, y: 130, label: "TRY", kind: "try" },
+			{ id: "try-right", route: "right", x: 690, y: 370, label: "TRY", kind: "try" }
+		],
+		introFeedback: "Breaking the Line: watch the moving defenders and timed barriers on both lanes."
+	},
+	{
+		id: 5,
+		tag: "CHAMPIONSHIP FINAL",
+		title: "Claim the trophy.",
+		objective: "Hit both midfield gates and both try lines past shifting defenders, a moving hazard, and timed barriers.",
+		footerLabel: "45S PER TRY",
+		timerSeconds: 45,
+		runSpeed: 0.42,
+		scorePerTry: 25,
+		scorePerGate: 10,
+		completionMode: "all-targets",
+		isFinal: true,
+		routes: {
+			left: [
+				{ x: 100, y: 250 },
+				{ x: 205, y: 250 },
+				{ x: 305, y: 130 },
+				{ x: 460, y: 130 },
+				{ x: 690, y: 130 }
+			],
+			right: [
+				{ x: 100, y: 250 },
+				{ x: 205, y: 250 },
+				{ x: 305, y: 370 },
+				{ x: 460, y: 370 },
+				{ x: 690, y: 370 }
+			]
+		},
+		defenders: [
+			{ x: 350, y: 205, axis: "y", min: 170, max: 245, speed: 80, dir: 1 },
+			{ x: 525, y: 295, axis: "y", min: 255, max: 330, speed: 85, dir: -1 },
+			{ x: 620, y: 250 }
+		],
+		hazards: [
+			{ x: 440, y: 250, radius: 20, axis: "y", min: 195, max: 305, speed: 65, dir: 1 },
+			{ x: 590, y: 130, radius: 21, timed: true, cycle: 4.8, activeStart: 2.8, activeEnd: 4.3 },
+			{ x: 590, y: 370, radius: 21, timed: true, cycle: 4.8, activeStart: 2.9, activeEnd: 4.4 }
+		],
+		targets: [
+			{ id: "gate-left", route: "left", x: 460, y: 130, label: "GATE", kind: "gate" },
+			{ id: "try-left", route: "left", x: 690, y: 130, label: "TRY", kind: "try" },
+			{ id: "gate-right", route: "right", x: 460, y: 370, label: "GATE", kind: "gate" },
+			{ id: "try-right", route: "right", x: 690, y: 370, label: "TRY", kind: "try" }
+		],
+		introFeedback: "Championship Final: clear both midfield gates and both try lines to win the title!"
+	}
 ];
-const level2Targets = [
-	{ x: 690, y: 150 },
-	{ x: 690, y: 350 }
-];
-const hazard = { x: 520, y: 260, phase: 0 };
-let reachedTargets = [];
+
+function getLevelConfig(levelId) {
+	return LEVELS.find((lvl) => lvl.id === levelId) || LEVELS[0];
+}
+
+function loadProgress() {
+	try {
+		if (typeof localStorage === "undefined" || !localStorage) return { unlockedLevel: 1, completedLevels: [] };
+		const raw = localStorage.getItem(STORAGE_KEY);
+		if (!raw) return { unlockedLevel: 1, completedLevels: [] };
+		const parsed = JSON.parse(raw);
+		const unlocked = Number.isInteger(parsed.unlockedLevel)
+			? Math.max(1, Math.min(LEVELS.length, parsed.unlockedLevel))
+			: 1;
+		const completed = Array.isArray(parsed.completedLevels)
+			? parsed.completedLevels.filter((id) => Number.isInteger(id) && id >= 1 && id <= LEVELS.length)
+			: [];
+		return { unlockedLevel: unlocked, completedLevels: [...new Set(completed)] };
+	} catch {
+		return { unlockedLevel: 1, completedLevels: [] };
+	}
+}
+
+function saveProgress() {
+	try {
+		if (typeof localStorage === "undefined" || !localStorage) return;
+		localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+	} catch {
+		// Ignore storage errors in restricted contexts
+	}
+}
+
+let progress = loadProgress();
+let selectedRoute = "left";
+let player = { x: 100, y: 250 };
+let score = 0;
+let currentLevel = 1;
+let selectedLevel = 1;
+let timeLeft = LEVELS[0].timerSeconds;
+let runElapsed = 0;
+let moving = false;
+let paused = false;
+let wasMovingBeforePause = false;
+let starting = false;
+let playFinished = false;
+let routeProgress = 0;
+let timerInterval = null;
+let resultMessage = "";
+let audioContext = null;
+let soundMuted = false;
+let countdownInterval = null;
+let animationFrameId = null;
+let previousFrameTime = null;
+let activeOverlay = "";
+let currentView = "home";
+let dpr = 1;
+
+let activeDefenders = [];
+let activeHazards = [];
+let reachedTargetIds = [];
+const levelButtons = new Map();
+
+function instantiateLevelEntities(config, useResetY = false) {
+	activeDefenders = config.defenders.map((d) => ({
+		x: d.x,
+		y: useResetY && typeof d.resetY === "number" ? d.resetY : d.y,
+		axis: d.axis || null,
+		min: d.min ?? null,
+		max: d.max ?? null,
+		speed: d.speed || 0,
+		dir: d.dir || 1,
+	}));
+	activeHazards = config.hazards.map((h) => ({
+		x: h.x,
+		y: h.y,
+		radius: h.radius || 22,
+		axis: h.axis || null,
+		min: h.min ?? null,
+		max: h.max ?? null,
+		speed: h.speed || 0,
+		dir: h.dir || 1,
+		timed: Boolean(h.timed),
+		cycle: h.cycle || 0,
+		activeStart: h.activeStart || 0,
+		activeEnd: h.activeEnd || 0,
+		active: !h.timed,
+	}));
+}
+
+function isHazardActive(hazard) {
+	if (!hazard.timed) return true;
+	const t = runElapsed % hazard.cycle;
+	return t >= hazard.activeStart && t <= hazard.activeEnd;
+}
+
+function isLevelUnlocked(levelId) {
+	return levelId >= 1 && levelId <= progress.unlockedLevel;
+}
+
+function isLevelCompleted(levelId) {
+	return progress.completedLevels.includes(levelId);
+}
+
+function markLevelCompleted(levelId) {
+	if (!progress.completedLevels.includes(levelId)) {
+		progress.completedLevels.push(levelId);
+	}
+	if (levelId < LEVELS.length) {
+		progress.unlockedLevel = Math.max(progress.unlockedLevel, levelId + 1);
+	}
+	saveProgress();
+	renderLevelCards();
+}
+
+function renderLevelCards() {
+	if (!levelGrid) return;
+	if (typeof document.createElement === "function") {
+		levelGrid.innerHTML = "";
+		levelButtons.clear();
+		LEVELS.forEach((lvl) => {
+			const unlocked = isLevelUnlocked(lvl.id);
+			const completed = isLevelCompleted(lvl.id);
+			const selected = selectedLevel === lvl.id;
+			const btn = document.createElement("button");
+			btn.type = "button";
+			btn.id = `levelCardButton${lvl.id}`;
+			btn.disabled = !unlocked;
+			btn.className = `level-card${selected ? " is-selected" : ""}${completed ? " is-completed" : ""}${unlocked ? "" : " is-locked"}`;
+			btn.setAttribute("aria-pressed", String(selected));
+			btn.setAttribute("aria-disabled", String(!unlocked));
+			const statusText = !unlocked ? "LOCKED" : selected ? "SELECTED ✓" : completed ? "COMPLETED ✓" : "PLAYABLE";
+			btn.innerHTML = `<span class="level-number">${String(lvl.id).padStart(2, "0")}</span><span class="level-tag">${lvl.tag}</span><strong>${lvl.title}</strong><span class="level-detail">${lvl.objective}</span><span class="level-card-footer">${lvl.footerLabel} <span>${statusText}</span></span>`;
+			btn.addEventListener("click", () => selectLevel(lvl.id));
+			levelGrid.appendChild(btn);
+			levelButtons.set(lvl.id, btn);
+		});
+	}
+	if (progressionSummary) {
+		progressionSummary.textContent = `${progress.unlockedLevel} of ${LEVELS.length} levels unlocked · ${progress.completedLevels.length} completed`;
+	}
+	if (startSelectedLevelButton) {
+		startSelectedLevelButton.disabled = !isLevelUnlocked(selectedLevel);
+		startSelectedLevelButton.innerHTML = `START LEVEL ${selectedLevel} <span aria-hidden="true">→</span>`;
+	}
+}
 
 function setView(view) {
 	currentView = view;
@@ -87,6 +373,9 @@ function setView(view) {
 	levelScreen.hidden = view !== "levels";
 	howScreen.hidden = view !== "how";
 	gameScreen.hidden = view !== "game";
+	if (view === "levels") {
+		renderLevelCards();
+	}
 	if (view !== "game") {
 		gameOverlay.hidden = true;
 		activeOverlay = "";
@@ -100,11 +389,21 @@ function updateTimerDisplay() {
 }
 
 function updateHud() {
-	levelDisplay.textContent = currentLevel === 1 ? "LEVEL 1 · TRAINING" : "LEVEL 2 · FINAL WHISTLE";
+	const config = getLevelConfig(currentLevel);
+	levelDisplay.textContent = `LEVEL ${config.id} · ${config.tag}`;
 	scoreDisplay.textContent = String(score);
-	targetProgress.textContent = currentLevel === 1
-		? "LEVEL 1 / TRAINING"
-		: `LEVEL 2 / ${reachedTargets.length} OF 2 TRIES`;
+	if (config.completionMode === "any-try") {
+		targetProgress.textContent = `LEVEL ${config.id} / ${config.tag}`;
+	} else {
+		const tryTargets = config.targets.filter((t) => t.kind === "try");
+		const reachedTries = tryTargets.filter((t) => reachedTargetIds.includes(t.id)).length;
+		const totalObjs = config.targets.length;
+		if (tryTargets.length === totalObjs) {
+			targetProgress.textContent = `LEVEL ${config.id} / ${reachedTries} OF ${totalObjs} TRIES`;
+		} else {
+			targetProgress.textContent = `LEVEL ${config.id} / ${reachedTargetIds.length} OF ${totalObjs} OBJECTIVES`;
+		}
+	}
 	updateTimerDisplay();
 	updateRouteButtons();
 }
@@ -141,6 +440,7 @@ function playTone(frequency, duration) {
 
 function setRoute(route) {
 	if (moving || starting || paused || playFinished || currentView !== "game") return;
+	if (route !== "left" && route !== "right") return;
 	selectedRoute = route;
 	gameFeedback.textContent = `${route === "left" ? "Left" : "Right"} channel selected. Press Space or Run Play when ready.`;
 	playTone(route === "left" ? 520 : 620, 0.1);
@@ -151,16 +451,33 @@ function setRoute(route) {
 function showOverlay(type, title, message) {
 	activeOverlay = type;
 	gameOverlay.hidden = false;
-	overlayKicker.textContent = type === "paused" ? "MATCH PAUSED" : type === "completed" ? "FULL TIME · LEVEL COMPLETE" : type === "victory" ? "FULL TIME · VICTORY" : "FULL TIME · GAME OVER";
+	if (overlayCard) {
+		overlayCard.className = `overlay-card${type === "championship" ? " is-championship" : ""}`;
+	}
+	overlayKicker.textContent = type === "paused"
+		? "MATCH PAUSED"
+		: type === "championship"
+			? "CHAMPIONSHIP VICTORY · ALL 5 LEVELS COMPLETE"
+			: type === "completed"
+				? "FULL TIME · LEVEL COMPLETE"
+				: "FULL TIME · GAME OVER";
 	overlayTitle.textContent = title;
 	overlayMessage.textContent = message;
-	overlayRestartButton.hidden = type === "victory" || type === "gameover";
-	overlayHomeButton.textContent = type === "gameover" ? "CHOOSE LEVEL" : "RETURN HOME";
+	overlayRestartButton.hidden = type === "gameover";
+	overlayHomeButton.textContent = type === "gameover" ? "CHOOSE LEVEL" : "MAIN MENU";
 
-	if (type === "paused") overlayPrimaryButton.textContent = "RESUME MATCH";
-	else if (type === "completed") overlayPrimaryButton.textContent = "PLAY LEVEL 2";
-	else if (type === "victory") overlayPrimaryButton.textContent = "REPLAY LEVEL 2";
-	else overlayPrimaryButton.textContent = "RETRY LEVEL";
+	if (type === "paused") {
+		overlayPrimaryButton.textContent = "RESUME MATCH";
+		overlayRestartButton.textContent = "RESTART";
+	} else if (type === "completed") {
+		overlayPrimaryButton.textContent = `NEXT LEVEL (${currentLevel + 1})`;
+		overlayRestartButton.textContent = "REPLAY LEVEL";
+	} else if (type === "championship") {
+		overlayPrimaryButton.textContent = "REPLAY LEVEL 5";
+		overlayRestartButton.textContent = "CHOOSE LEVEL";
+	} else {
+		overlayPrimaryButton.textContent = "RETRY LEVEL";
+	}
 	updateRouteButtons();
 }
 
@@ -169,25 +486,27 @@ function openHome() {
 	setView("home");
 }
 
-function beginLevel(level) {
-	currentLevel = level;
-	selectedLevel = level;
+function beginLevel(levelId) {
+	if (!isLevelUnlocked(levelId)) {
+		gameFeedback.textContent = `Level ${levelId} is locked. Complete Level ${levelId - 1} first.`;
+		return false;
+	}
+	const config = getLevelConfig(levelId);
+	currentLevel = config.id;
+	selectedLevel = config.id;
 	resetLevelState();
 	setView("game");
-	gameFeedback.textContent = level === 1
-		? "Training Ground: read the routes and carry the ball over the try line."
-		: "Final Whistle: score once on each route. Watch the defender and hazard.";
+	gameFeedback.textContent = config.introFeedback;
 	updateHud();
 	drawGame();
+	return true;
 }
 
-function selectLevel(level) {
-	selectedLevel = level;
-	levelOneButton.className = `level-card${level === 1 ? " is-selected" : ""}`;
-	levelTwoButton.className = `level-card${level === 2 ? " is-selected" : ""}`;
-	levelOneButton.setAttribute("aria-pressed", String(level === 1));
-	levelTwoButton.setAttribute("aria-pressed", String(level === 2));
-	startSelectedLevelButton.innerHTML = `START LEVEL ${level} <span aria-hidden="true">→</span>`;
+function selectLevel(levelId) {
+	if (!isLevelUnlocked(levelId)) return false;
+	selectedLevel = levelId;
+	renderLevelCards();
+	return true;
 }
 
 function clearRunTimers() {
@@ -208,21 +527,17 @@ function clearRunTimers() {
 
 function resetLevelState() {
 	clearRunTimers();
-	defenders[0].x = 500;
-	defenders[0].y = 200;
-	defenders[1].x = 430;
-	defenders[1].y = 300;
-	defenderDirection = 1;
-	hazard.x = 520;
-	hazard.y = 260;
-	hazard.phase = 0;
+	const config = getLevelConfig(currentLevel);
+	instantiateLevelEntities(config, false);
 	player = { x: 100, y: 250 };
 	selectedRoute = "left";
-	reachedTargets = [];
+	reachedTargetIds = [];
 	score = 0;
-	timeLeft = RUN_SECONDS;
+	timeLeft = config.timerSeconds;
+	runElapsed = 0;
 	moving = false;
 	paused = false;
+	wasMovingBeforePause = false;
 	starting = false;
 	playFinished = false;
 	routeProgress = 0;
@@ -287,6 +602,8 @@ function pauseGame() {
 	if (currentView !== "game" || playFinished || starting) return;
 	if (paused) {
 		paused = false;
+		moving = wasMovingBeforePause;
+		wasMovingBeforePause = false;
 		gameOverlay.hidden = true;
 		activeOverlay = "";
 		gameFeedback.textContent = moving ? "Back on the move. Find the gap." : "Choose the next route and keep the pressure on.";
@@ -300,6 +617,7 @@ function pauseGame() {
 		return;
 	}
 	if (!moving && !timerInterval && routeProgress === 0) return;
+	wasMovingBeforePause = moving;
 	paused = true;
 	moving = false;
 	if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
@@ -314,6 +632,7 @@ function pauseGame() {
 }
 
 function finishPlay(message) {
+	const config = getLevelConfig(currentLevel);
 	moving = false;
 	paused = false;
 	playFinished = true;
@@ -322,29 +641,77 @@ function finishPlay(message) {
 	playTone(message === "TRY!" ? 880 : 220, 0.35);
 	updateHud();
 
-	if (message === "TRY!" && currentLevel === 1) {
-		gameFeedback.textContent = "TRY! Training Ground complete — you found the line.";
-		showOverlay("completed", "Try scored!", "You crossed the line. Step up to Final Whistle for the moving defence and two-route challenge.");
-	} else if (message === "TRY!" && reachedTargets.length === level2Targets.length) {
-		gameFeedback.textContent = "Full time! Both tries are in.";
-		showOverlay("victory", "A perfect finish.", `Two tries scored. Final score: ${score}. The match is yours.`);
+	if (message === "TRY!") {
+		markLevelCompleted(config.id);
+		if (config.isFinal) {
+			gameFeedback.textContent = "CHAMPIONSHIP WON! All five fixtures completed.";
+			showOverlay(
+				"championship",
+				"Champions!",
+				`You conquered all five levels and lifted the Rugby Route trophy. Final score: ${score}.`
+			);
+		} else {
+			const nextLvl = getLevelConfig(config.id + 1);
+			gameFeedback.textContent = `${config.tag} complete! Level ${nextLvl.id} (${nextLvl.tag}) is now unlocked.`;
+			showOverlay(
+				"completed",
+				"Try scored!",
+				`You completed ${config.tag} with score ${score}. Step up to ${nextLvl.tag}.`
+			);
+		}
 	} else {
-		const reason = message === "TIME UP!" ? "The clock ran out before you found the gap."
-			: message === "HAZARD!" ? "You collided with the pitch hazard. Reset and choose your line carefully."
-			: "The defence closed the channel. Reset and try the other route.";
-		gameFeedback.textContent = message === "TIME UP!" ? "Full time — the clock has expired." : message === "HAZARD!" ? "Hazard collision — possession lost." : "Tackled — the defensive line held.";
-		showOverlay("gameover", message === "TIME UP!" ? "Time is up." : message === "HAZARD!" ? "Play stopped." : "Tackled.", `${reason} Your score: ${score}.`);
+		const reason = message === "TIME UP!"
+			? "The clock ran out before you found the gap."
+			: message === "HAZARD!"
+				? "You collided with the pitch hazard. Reset and time your line carefully."
+				: "The defence closed the channel. Reset and try the other route.";
+		gameFeedback.textContent = message === "TIME UP!"
+			? "Full time — the clock has expired."
+			: message === "HAZARD!"
+				? "Hazard collision — possession lost."
+				: "Tackled — the defensive line held.";
+		showOverlay(
+			"gameover",
+			message === "TIME UP!" ? "Time is up." : message === "HAZARD!" ? "Play stopped." : "Tackled.",
+			`${reason} Your score: ${score}.`
+		);
 	}
 	drawGame();
 }
 
 function touchesHazard(x, y) {
-	return Math.hypot(x - hazard.x, y - hazard.y) < PLAYER_RADIUS + 22;
+	return activeHazards.some((h) => h.active && Math.hypot(x - h.x, y - h.y) < PLAYER_RADIUS + h.radius);
 }
 
 function touchesDefender(x, y) {
-	const activeDefenders = currentLevel === 1 ? defenders : [defenders[1]];
-	return activeDefenders.some((defender) => Math.hypot(x - defender.x, y - defender.y) < PLAYER_RADIUS + DEFENDER_RADIUS);
+	return activeDefenders.some((d) => Math.hypot(x - d.x, y - d.y) < PLAYER_RADIUS + DEFENDER_RADIUS);
+}
+
+function updateMovingEntities(deltaTime) {
+	activeDefenders.forEach((d) => {
+		if (!d.axis) return;
+		d[d.axis] += d.dir * d.speed * deltaTime;
+		if (d[d.axis] > d.max) {
+			d[d.axis] = d.max;
+			d.dir = -1;
+		} else if (d[d.axis] < d.min) {
+			d[d.axis] = d.min;
+			d.dir = 1;
+		}
+	});
+	activeHazards.forEach((h) => {
+		if (h.axis) {
+			h[h.axis] += h.dir * h.speed * deltaTime;
+			if (h[h.axis] > h.max) {
+				h[h.axis] = h.max;
+				h.dir = -1;
+			} else if (h[h.axis] < h.min) {
+				h[h.axis] = h.min;
+				h.dir = 1;
+			}
+		}
+		h.active = isHazardActive(h);
+	});
 }
 
 function drawField() {
@@ -447,47 +814,68 @@ function drawAthlete(x, y, isDefender, running = false) {
 	ctx.restore();
 }
 
-function drawDefender(defender) {
-	drawAthlete(defender.x, defender.y, true);
-}
-
 function drawTargets() {
-	level2Targets.forEach((target, index) => {
-		const reached = reachedTargets.includes(index);
+	const config = getLevelConfig(currentLevel);
+	config.targets.forEach((target) => {
+		const reached = reachedTargetIds.includes(target.id);
+		const isGate = target.kind === "gate";
 		ctx.save();
-		ctx.fillStyle = reached ? "rgba(211,243,107,.85)" : "rgba(255,255,255,.12)";
-		ctx.strokeStyle = reached ? "#d3f36b" : "rgba(255,255,255,.8)";
+		ctx.fillStyle = reached
+			? "rgba(211,243,107,.85)"
+			: isGate
+				? "rgba(113,225,237,.18)"
+				: "rgba(255,255,255,.12)";
+		ctx.strokeStyle = reached
+			? "#d3f36b"
+			: isGate
+				? "#71e1ed"
+				: "rgba(255,255,255,.8)";
 		ctx.lineWidth = 2;
-		ctx.beginPath(); ctx.arc(target.x, target.y, 17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+		ctx.beginPath(); ctx.arc(target.x, target.y, isGate ? 15 : 17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 		ctx.fillStyle = reached ? "#192418" : "#fff";
-		ctx.font = "800 9px system-ui, sans-serif";
+		ctx.font = "800 8px system-ui, sans-serif";
 		ctx.textAlign = "center";
-		ctx.fillText(reached ? "TRY" : "IN", target.x, target.y + 3);
+		ctx.fillText(reached ? (isGate ? "OK" : "TRY") : (isGate ? "GATE" : "IN"), target.x, target.y + 3);
 		ctx.restore();
 	});
 }
 
-function drawHazard() {
-	ctx.save();
-	ctx.fillStyle = "rgba(245,151,73,.18)";
-	ctx.strokeStyle = "#f6a15c";
-	ctx.lineWidth = 3;
-	ctx.beginPath(); ctx.arc(hazard.x, hazard.y, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-	ctx.strokeStyle = "#ffcf91"; ctx.lineWidth = 2;
-	ctx.beginPath(); ctx.moveTo(hazard.x - 8, hazard.y - 8); ctx.lineTo(hazard.x + 8, hazard.y + 8); ctx.moveTo(hazard.x + 8, hazard.y - 8); ctx.lineTo(hazard.x - 8, hazard.y + 8); ctx.stroke();
-	ctx.restore();
+function drawHazards() {
+	activeHazards.forEach((hazard) => {
+		ctx.save();
+		if (hazard.timed && !hazard.active) {
+			ctx.globalAlpha = 0.35;
+			ctx.setLineDash([5, 5]);
+		}
+		ctx.fillStyle = hazard.active ? "rgba(245,151,73,.22)" : "rgba(245,151,73,.08)";
+		ctx.strokeStyle = "#f6a15c";
+		ctx.lineWidth = 3;
+		ctx.beginPath(); ctx.arc(hazard.x, hazard.y, hazard.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+		ctx.setLineDash([]);
+		if (hazard.active) {
+			ctx.strokeStyle = "#ffcf91"; ctx.lineWidth = 2;
+			ctx.beginPath();
+			ctx.moveTo(hazard.x - 8, hazard.y - 8); ctx.lineTo(hazard.x + 8, hazard.y + 8);
+			ctx.moveTo(hazard.x + 8, hazard.y - 8); ctx.lineTo(hazard.x - 8, hazard.y + 8);
+			ctx.stroke();
+		} else {
+			ctx.fillStyle = "#ffcf91";
+			ctx.font = "700 8px system-ui, sans-serif";
+			ctx.textAlign = "center";
+			ctx.fillText("WAIT", hazard.x, hazard.y + 3);
+		}
+		ctx.restore();
+	});
 }
 
 function drawGame() {
+	const config = getLevelConfig(currentLevel);
 	drawField();
-	drawRoute(routes.left, "left");
-	drawRoute(routes.right, "right");
-	if (currentLevel === 1) defenders.forEach(drawDefender);
-	else {
-		drawDefender(defenders[1]);
-		drawTargets();
-		drawHazard();
-	}
+	drawRoute(config.routes.left, "left");
+	drawRoute(config.routes.right, "right");
+	activeDefenders.forEach((d) => drawAthlete(d.x, d.y, true));
+	drawTargets();
+	drawHazards();
 	drawAthlete(player.x, player.y, false, moving);
 
 	if (resultMessage && starting) {
@@ -503,6 +891,19 @@ function drawGame() {
 	}
 }
 
+function checkGateTargets(config) {
+	config.targets.forEach((target) => {
+		if (target.kind !== "gate" || target.route !== selectedRoute) return;
+		if (reachedTargetIds.includes(target.id)) return;
+		if (Math.hypot(player.x - target.x, player.y - target.y) < PLAYER_RADIUS + 20) {
+			reachedTargetIds.push(target.id);
+			score += config.scorePerGate || 10;
+			playTone(720, 0.14);
+			updateHud();
+		}
+	});
+}
+
 function updatePlayer(timestamp) {
 	animationFrameId = null;
 	if (!moving) return;
@@ -510,16 +911,14 @@ function updatePlayer(timestamp) {
 	const deltaTime = Math.min(Math.max((timestamp - previousFrameTime) / 1000, 0), 0.05);
 	previousFrameTime = timestamp;
 
-	if (currentLevel === 2) {
-		const movingDefender = defenders[1];
-		movingDefender.y += defenderDirection * 90 * deltaTime;
-		if (movingDefender.y > 330 || movingDefender.y < 240) defenderDirection *= -1;
-	}
-	routeProgress += deltaTime * 0.36;
+	const config = getLevelConfig(currentLevel);
+	runElapsed += deltaTime;
+	updateMovingEntities(deltaTime);
+	routeProgress += deltaTime * config.runSpeed;
 
-	const points = routes[selectedRoute];
+	const points = config.routes[selectedRoute];
 	const segmentCount = points.length - 1;
-	const scaledProgress = routeProgress * segmentCount;
+	const scaledProgress = Math.min(routeProgress, 1) * segmentCount;
 	const segment = Math.min(Math.floor(scaledProgress), segmentCount - 1);
 	const segmentProgress = scaledProgress - segment;
 	const start = points[segment];
@@ -527,7 +926,7 @@ function updatePlayer(timestamp) {
 	const nextX = start.x + (end.x - start.x) * segmentProgress;
 	const nextY = start.y + (end.y - start.y) * segmentProgress;
 
-	if (currentLevel === 2 && touchesHazard(nextX, nextY)) {
+	if (touchesHazard(nextX, nextY)) {
 		player.x = nextX; player.y = nextY; finishPlay("HAZARD!"); return;
 	}
 	if (touchesDefender(nextX, nextY)) {
@@ -535,35 +934,35 @@ function updatePlayer(timestamp) {
 	}
 	player.x = nextX;
 	player.y = nextY;
+	checkGateTargets(config);
 
 	if (routeProgress >= 1) {
 		player.x = points[points.length - 1].x;
 		player.y = points[points.length - 1].y;
 		moving = false;
-		if (currentLevel === 1) {
-			score += 10;
+		if (config.completionMode === "any-try") {
+			score += config.scorePerTry;
 			finishPlay("TRY!");
 			return;
 		}
-		const targetIndex = selectedRoute === "left" ? 0 : 1;
-		if (!reachedTargets.includes(targetIndex)) {
-			reachedTargets.push(targetIndex);
-			score += 10;
+		const tryTarget = config.targets.find((t) => t.kind === "try" && t.route === selectedRoute);
+		if (tryTarget && !reachedTargetIds.includes(tryTarget.id)) {
+			reachedTargetIds.push(tryTarget.id);
+			score += config.scorePerTry;
 		}
 		updateHud();
-		if (reachedTargets.length === level2Targets.length) {
+		if (reachedTargetIds.length >= config.targets.length) {
 			finishPlay("TRY!");
 			return;
 		}
 		player = { x: 100, y: 250 };
 		routeProgress = 0;
-		defenders[1].y = 285;
-		defenderDirection = 1;
-		hazard.phase = 0;
-		timeLeft = RUN_SECONDS;
+		runElapsed = 0;
+		instantiateLevelEntities(config, true);
+		timeLeft = config.timerSeconds;
 		if (timerInterval !== null) { clearInterval(timerInterval); timerInterval = null; }
 		selectedRoute = selectedRoute === "left" ? "right" : "left";
-		gameFeedback.textContent = "Try scored! The next route is selected — score once more to win.";
+		gameFeedback.textContent = "Try scored! The next route is selected — finish all objectives to win.";
 		updateHud();
 		drawGame();
 		return;
@@ -599,23 +998,27 @@ document.getElementById("levelHowButton").addEventListener("click", () => setVie
 document.getElementById("levelHomeButton").addEventListener("click", () => setView("home"));
 document.getElementById("howHomeButton").addEventListener("click", () => setView("home"));
 document.getElementById("howPlayButton").addEventListener("click", () => setView("levels"));
-levelOneButton.addEventListener("click", () => selectLevel(1));
-levelTwoButton.addEventListener("click", () => selectLevel(2));
 startSelectedLevelButton.addEventListener("click", () => beginLevel(selectedLevel));
 document.getElementById("gameHomeButton").addEventListener("click", openHome);
 leftRouteButton.addEventListener("click", () => setRoute("left"));
 rightRouteButton.addEventListener("click", () => setRoute("right"));
 runButton.addEventListener("click", startRun);
 pauseButton.addEventListener("click", pauseGame);
-overlayRestartButton.addEventListener("click", () => beginLevel(currentLevel));
+overlayRestartButton.addEventListener("click", () => {
+	if (activeOverlay === "championship") {
+		setView("levels");
+		return;
+	}
+	beginLevel(currentLevel);
+});
 overlayHomeButton.addEventListener("click", () => {
 	if (activeOverlay === "gameover") setView("levels");
 	else openHome();
 });
 overlayPrimaryButton.addEventListener("click", () => {
 	if (activeOverlay === "paused") { pauseGame(); return; }
-	if (activeOverlay === "completed") { beginLevel(2); return; }
-	if (activeOverlay === "victory") { beginLevel(2); return; }
+	if (activeOverlay === "completed") { beginLevel(Math.min(LEVELS.length, currentLevel + 1)); return; }
+	if (activeOverlay === "championship") { beginLevel(LEVELS.length); return; }
 	beginLevel(currentLevel);
 });
 
@@ -648,7 +1051,40 @@ window.addEventListener("pagehide", () => {
 	if (audioContext && audioContext.state !== "closed") audioContext.close();
 });
 
+renderLevelCards();
 setView("home");
 selectLevel(1);
 updateHud();
 resizeCanvas();
+
+// Expose read-only config/state inspection helpers for automated tests
+window.RugbyRoute = Object.freeze({
+	LEVELS,
+	STORAGE_KEY,
+	getState: () => ({
+		currentView,
+		currentLevel,
+		selectedLevel,
+		selectedRoute,
+		score,
+		timeLeft,
+		moving,
+		paused,
+		playFinished,
+		activeOverlay,
+		reachedTargetIds: [...reachedTargetIds],
+		progress: { unlockedLevel: progress.unlockedLevel, completedLevels: [...progress.completedLevels] },
+		activeDefenders: activeDefenders.map((d) => ({ ...d })),
+		activeHazards: activeHazards.map((h) => ({ ...h })),
+		player: { ...player },
+	}),
+	beginLevel,
+	selectLevel,
+	setRoute,
+	startRun,
+	pauseGame,
+	isLevelUnlocked,
+	isLevelCompleted,
+	touchesDefender,
+	touchesHazard,
+});

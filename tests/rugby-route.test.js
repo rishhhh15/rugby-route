@@ -4,27 +4,54 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 
-function createGame() {
+function createGame({ initialStorage = {} } = {}) {
   const elements = new Map();
   const listeners = new Map();
   const intervals = new Map();
   const frames = new Map();
+  const store = new Map(Object.entries(initialStorage));
   let nextIntervalId = 1;
   let nextFrameId = 1;
 
+  function makeElement(id = "") {
+    let _innerHTML = "";
+    const el = {
+      id,
+      type: "",
+      hidden: false,
+      disabled: false,
+      style: {},
+      className: "",
+      textContent: "",
+      get innerHTML() { return _innerHTML; },
+      set innerHTML(val) {
+        _innerHTML = val;
+        if (val === "") this.children = [];
+      },
+      children: [],
+      addEventListener(type, callback) {
+        if (this.id) listeners.set(`${this.id}:${type}`, callback);
+        this[`_on_${type}`] = callback;
+      },
+      setAttribute(name, value) {
+        this[name] = value;
+      },
+      appendChild(child) {
+        this.children.push(child);
+        if (child.id) elements.set(child.id, child);
+        return child;
+      },
+      click() {
+        if (this.disabled) return;
+        if (this._on_click) this._on_click();
+      },
+    };
+    return el;
+  }
+
   function getElement(id) {
     if (!elements.has(id)) {
-      elements.set(id, {
-        hidden: false,
-        style: {},
-        textContent: "",
-        addEventListener(type, callback) {
-          listeners.set(`${id}:${type}`, callback);
-        },
-        setAttribute(name, value) {
-          this[name] = value;
-        },
-      });
+      elements.set(id, makeElement(id));
     }
     return elements.get(id);
   }
@@ -43,7 +70,13 @@ function createGame() {
 
   const document = {
     getElementById: getElement,
+    createElement: () => makeElement(""),
     addEventListener() {},
+  };
+  const localStorage = {
+    getItem: (key) => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => { store.set(key, String(value)); },
+    removeItem: (key) => { store.delete(key); },
   };
   const window = {
     AudioContext: undefined,
@@ -57,7 +90,9 @@ function createGame() {
   const sandbox = {
     document,
     window,
+    localStorage,
     Math,
+    Date,
     setInterval(callback, delay) {
       const id = nextIntervalId++;
       intervals.set(id, { callback, delay });
@@ -78,27 +113,46 @@ function createGame() {
 
   vm.runInNewContext(source, sandbox, { filename: scriptPath });
 
+  function runCountdown() {
+    for (let i = 0; i < 3; i++) advanceIntervals();
+  }
+
+  function advanceIntervals() {
+    const activeIds = [...intervals.keys()];
+    activeIds.forEach((id) => {
+      const interval = intervals.get(id);
+      if (interval) interval.callback();
+    });
+  }
+
+  function advanceFrame(timestamp) {
+    const next = frames.entries().next().value;
+    if (!next) return false;
+    frames.delete(next[0]);
+    next[1](timestamp);
+    return true;
+  }
+
+  function runRouteToEnd(maxFrames = 140) {
+    advanceFrame(0);
+    for (let f = 1; f <= maxFrames; f++) {
+      if (!advanceFrame(f * 30)) break;
+    }
+  }
+
   return {
+    api: window.RugbyRoute,
+    store,
     click(id) {
-      listeners.get(`${id}:click`)();
+      getElement(id).click();
     },
     element(id) {
       return getElement(id);
     },
-    advanceFrame(timestamp) {
-      const next = frames.entries().next().value;
-      if (!next) return false;
-      frames.delete(next[0]);
-      next[1](timestamp);
-      return true;
-    },
-    advanceIntervals() {
-      const activeIds = [...intervals.keys()];
-      activeIds.forEach((id) => {
-        const interval = intervals.get(id);
-        if (interval) interval.callback();
-      });
-    },
+    advanceFrame,
+    advanceIntervals,
+    runCountdown,
+    runRouteToEnd,
     get timerText() {
       return getElement("timerDisplay").textContent;
     },
@@ -121,38 +175,148 @@ test("the play timer starts after the three-second countdown", () => {
   assert.equal(game.timerText, "59");
 });
 
-test("level selection and home navigation reach the selected fixture", () => {
+test("all five level configurations exist with distinct mechanics", () => {
   const game = createGame();
-
-  game.click("selectLevelButton");
-  assert.equal(game.element("levelScreen").hidden, false);
-  game.click("levelTwoButton");
-  game.click("startSelectedLevelButton");
-
-  assert.equal(game.element("gameScreen").hidden, false);
-  assert.equal(game.element("levelDisplay").textContent, "LEVEL 2 · FINAL WHISTLE");
-  assert.equal(game.element("targetProgress").textContent, "LEVEL 2 / 0 OF 2 TRIES");
-
-  game.click("gameHomeButton");
-  assert.equal(game.element("homeScreen").hidden, false);
-  assert.equal(game.element("gameScreen").hidden, true);
+  const { LEVELS } = game.api;
+  assert.equal(LEVELS.length, 5);
+  assert.equal(LEVELS.map((l) => l.id).join(","), "1,2,3,4,5");
+  assert.equal(LEVELS[0].defenders.length, 2);
+  assert.equal(LEVELS[1].hazards.length, 1);
+  assert.equal(LEVELS[2].defenders.length, 4);
+  assert.equal(LEVELS[3].hazards.some((h) => h.timed), true);
+  assert.equal(LEVELS[4].isFinal, true);
+  assert.equal(LEVELS[4].targets.length, 4);
 });
 
-test("a clean Level 1 route scores and opens level progression", () => {
+test("locked levels cannot be played and level cards reflect lock status", () => {
+  const game = createGame();
+  game.click("selectLevelButton");
+  assert.equal(game.element("levelGrid").children.length, 5);
+  assert.equal(game.api.isLevelUnlocked(1), true);
+  assert.equal(game.api.isLevelUnlocked(2), false);
+  assert.equal(game.api.isLevelUnlocked(5), false);
+  assert.equal(game.api.selectLevel(2), false);
+  assert.equal(game.api.beginLevel(3), false);
+  assert.equal(game.element("levelCardButton2").disabled, true);
+});
+
+test("completing each level unlocks the next through Championship Final", () => {
   const game = createGame();
 
+  // Level 1 (any-try)
   game.click("playGameButton");
   game.click("runButton");
-  game.advanceIntervals();
-  game.advanceIntervals();
-  game.advanceIntervals();
-  for (let frame = 0; frame <= 65; frame++) game.advanceFrame(frame * 50);
-
-  assert.equal(game.element("scoreDisplay").textContent, "10", game.element("gameFeedback").textContent);
-  assert.equal(game.element("gameOverlay").hidden, false);
+  game.runCountdown();
+  game.runRouteToEnd();
+  assert.equal(game.api.getState().score, 10);
+  assert.equal(game.api.isLevelCompleted(1), true);
+  assert.equal(game.api.isLevelUnlocked(2), true);
   assert.equal(game.element("overlayTitle").textContent, "Try scored!");
 
+  // Level 2 (left + right)
   game.click("overlayPrimaryButton");
-  assert.equal(game.element("levelDisplay").textContent, "LEVEL 2 · FINAL WHISTLE");
+  assert.equal(game.api.getState().currentLevel, 2);
+  game.api.setRoute("left");
+  game.click("runButton");
+  game.runCountdown();
+  game.runRouteToEnd();
+  assert.equal(game.api.getState().reachedTargetIds.length, 1);
+  game.click("runButton");
+  game.runCountdown();
+  game.runRouteToEnd();
+  assert.equal(game.api.isLevelCompleted(2), true);
+  assert.equal(game.api.isLevelUnlocked(3), true);
+
+  // Level 3 (curved lanes + tight formation)
+  game.click("overlayPrimaryButton");
+  assert.equal(game.api.getState().currentLevel, 3);
+  game.click("runButton");
+  game.runCountdown();
+  game.runRouteToEnd();
+  game.click("runButton");
+  game.runCountdown();
+  game.runRouteToEnd();
+  assert.equal(game.api.isLevelCompleted(3), true);
+  assert.equal(game.api.isLevelUnlocked(4), true);
+
+  // Level 4 (moving defenders + timed hazards)
+  game.click("overlayPrimaryButton");
+  assert.equal(game.api.getState().currentLevel, 4);
+  game.click("runButton");
+  game.runCountdown();
+  game.runRouteToEnd();
+  game.click("runButton");
+  game.runCountdown();
+  game.runRouteToEnd();
+  assert.equal(game.api.isLevelCompleted(4), true);
+  assert.equal(game.api.isLevelUnlocked(5), true);
+
+  // Level 5 (Championship Final: 2 gates + 2 try lines)
+  game.click("overlayPrimaryButton");
+  assert.equal(game.api.getState().currentLevel, 5);
+  game.click("runButton");
+  game.runCountdown();
+  game.runRouteToEnd();
+  game.click("runButton");
+  game.runCountdown();
+  game.runRouteToEnd();
+  assert.equal(game.api.isLevelCompleted(5), true);
+  assert.equal(game.api.getState().activeOverlay, "championship");
+  assert.equal(game.element("overlayTitle").textContent, "Champions!");
+
+  // Verify localStorage saved unlocked progress
+  const saved = JSON.parse(game.store.get(game.api.STORAGE_KEY));
+  assert.equal(saved.unlockedLevel, 5);
+  assert.equal(saved.completedLevels.join(","), "1,2,3,4,5");
+});
+
+test("restarting a level does not erase unlocked progress", () => {
+  const game = createGame({
+    initialStorage: {
+      "rugby-route-progress-v1": JSON.stringify({ unlockedLevel: 3, completedLevels: [1, 2] }),
+    },
+  });
+  assert.equal(game.api.isLevelUnlocked(3), true);
+  assert.equal(game.api.beginLevel(3), true);
+  assert.equal(game.api.beginLevel(1), true);
+  assert.equal(game.api.isLevelUnlocked(3), true);
+  assert.equal(game.api.isLevelCompleted(2), true);
+});
+
+test("collision detection triggers on defenders and active hazards", () => {
+  const game = createGame();
+  game.api.beginLevel(1);
+  assert.equal(game.api.touchesDefender(500, 200), true);
+  assert.equal(game.api.touchesDefender(100, 250), false);
+
+  const unlockedGame = createGame({
+    initialStorage: {
+      "rugby-route-progress-v1": JSON.stringify({ unlockedLevel: 2, completedLevels: [1] }),
+    },
+  });
+  unlockedGame.api.beginLevel(2);
+  assert.equal(unlockedGame.api.touchesHazard(520, 260), true);
+  assert.equal(unlockedGame.api.touchesHazard(100, 100), false);
+});
+
+test("pause freezes timer and resume continues from remaining time", () => {
+  const game = createGame();
+  game.click("playGameButton");
+  game.click("runButton");
+  game.runCountdown();
+  game.advanceIntervals();
+  assert.equal(game.timerText, "59");
+
+  game.click("pauseButton");
+  assert.equal(game.api.getState().paused, true);
+  assert.equal(game.element("gameOverlay").hidden, false);
+  game.advanceIntervals();
+  game.advanceIntervals();
+  assert.equal(game.timerText, "59");
+
+  game.click("overlayPrimaryButton");
+  assert.equal(game.api.getState().paused, false);
   assert.equal(game.element("gameOverlay").hidden, true);
+  game.advanceIntervals();
+  assert.equal(game.timerText, "58");
 });
