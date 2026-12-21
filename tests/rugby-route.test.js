@@ -320,3 +320,41 @@ test("pause freezes timer and resume continues from remaining time", () => {
   game.advanceIntervals();
   assert.equal(game.timerText, "58");
 });
+
+test("difficulty labels, badges, reasons, and HUD match the five-level spec", () => {
+  const game = createGame({
+    initialStorage: {
+      "rugby-route-progress-v1": JSON.stringify({ unlockedLevel: 5, completedLevels: [] }),
+    },
+  });
+  const expected = [
+    { id: 1, difficulty: "EASY", cls: "difficulty-badge difficulty-easy" },
+    { id: 2, difficulty: "EASY", cls: "difficulty-badge difficulty-easy" },
+    { id: 3, difficulty: "MEDIUM", cls: "difficulty-badge difficulty-medium" },
+    { id: 4, difficulty: "HARD", cls: "difficulty-badge difficulty-hard" },
+    { id: 5, difficulty: "EXPERT", cls: "difficulty-badge difficulty-expert" },
+  ];
+
+  // Check level-selection cards and How to Play guide
+  const cards = game.element("levelGrid").children;
+  const guide = game.element("howDifficultyList").children;
+  assert.equal(cards.length, 5);
+  assert.equal(guide.length, 5);
+
+  expected.forEach((item, index) => {
+    const cfg = game.api.LEVELS[index];
+    assert.equal(cfg.difficulty, item.difficulty);
+    assert.ok(cfg.difficultyReason && cfg.difficultyReason.length > 10);
+    assert.ok(cards[index].innerHTML.includes(item.difficulty));
+    assert.ok(cards[index].innerHTML.includes(cfg.difficultyReason));
+    assert.ok(guide[index].innerHTML.includes(item.difficulty));
+    assert.ok(guide[index].innerHTML.includes(cfg.difficultyReason));
+
+    // Check HUD badge and intro feedback when starting each level
+    game.api.beginLevel(item.id);
+    assert.equal(game.element("difficultyBadge").textContent, item.difficulty);
+    assert.equal(game.element("difficultyBadge").className, item.cls);
+    assert.ok(game.element("targetProgress").textContent.includes(item.difficulty));
+    assert.ok(game.element("gameFeedback").textContent.includes(`[${item.difficulty}]`));
+  });
+});

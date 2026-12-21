@@ -16,6 +16,8 @@ const overlayHomeButton = document.getElementById("overlayHomeButton");
 const scoreDisplay = document.getElementById("scoreDisplay");
 const timerDisplay = document.getElementById("timerDisplay");
 const levelDisplay = document.getElementById("levelDisplay");
+const difficultyBadge = document.getElementById("difficultyBadge");
+const howDifficultyList = document.getElementById("howDifficultyList");
 const targetProgress = document.getElementById("targetProgress");
 const gameFeedback = document.getElementById("gameFeedback");
 const pauseButton = document.getElementById("pauseButton");
@@ -52,6 +54,8 @@ const LEVELS = [
 	{
 		id: 1,
 		tag: "TRAINING GROUND",
+		difficulty: "EASY",
+		difficultyReason: "Two static defenders and a generous 60-second clock.",
 		title: "Find your feet.",
 		objective: "A clear introduction. Two static defenders, two routes, one try line.",
 		footerLabel: "60 SECONDS",
@@ -71,6 +75,8 @@ const LEVELS = [
 	{
 		id: 2,
 		tag: "FINAL WHISTLE",
+		difficulty: "EASY",
+		difficultyReason: "One roaming defender and one static hazard across two tries.",
 		title: "Beat the line.",
 		objective: "A roaming defender and a field hazard. Score on both routes before time runs out.",
 		footerLabel: "60S PER TRY",
@@ -94,6 +100,8 @@ const LEVELS = [
 	{
 		id: 3,
 		tag: "DEFENSIVE FORMATION",
+		difficulty: "MEDIUM",
+		difficultyReason: "Tight four-defender wall with narrow curved gaps and two static hazards.",
 		title: "Thread the gap.",
 		objective: "A tight four-defender wall with narrow lanes and static hazards. Complete both curved routes.",
 		footerLabel: "55S PER TRY",
@@ -138,6 +146,8 @@ const LEVELS = [
 	{
 		id: 4,
 		tag: "BREAKING THE LINE",
+		difficulty: "HARD",
+		difficultyReason: "Three moving defenders and timed pulsing barriers across both lanes.",
 		title: "Time your break.",
 		objective: "Multiple moving defenders shift the gaps while timed hazards pulse across the lanes.",
 		footerLabel: "50S PER TRY",
@@ -177,6 +187,8 @@ const LEVELS = [
 	{
 		id: 5,
 		tag: "CHAMPIONSHIP FINAL",
+		difficulty: "EXPERT",
+		difficultyReason: "Shifting defenders, moving and timed hazards, four objectives, and 45s per try.",
 		title: "Claim the trophy.",
 		objective: "Hit both midfield gates and both try lines past shifting defenders, a moving hazard, and timed barriers.",
 		footerLabel: "45S PER TRY",
@@ -335,6 +347,21 @@ function markLevelCompleted(levelId) {
 	renderLevelCards();
 }
 
+function getDifficultyClass(difficulty) {
+	return `difficulty-badge difficulty-${difficulty.toLowerCase()}`;
+}
+
+function renderDifficultyGuide() {
+	if (!howDifficultyList || typeof document.createElement !== "function") return;
+	howDifficultyList.innerHTML = "";
+	LEVELS.forEach((lvl) => {
+		const row = document.createElement("div");
+		row.className = "difficulty-guide-item";
+		row.innerHTML = `<strong>LEVEL ${lvl.id} · ${lvl.tag}</strong><span class="${getDifficultyClass(lvl.difficulty)}">${lvl.difficulty}</span><span>${lvl.difficultyReason}</span>`;
+		howDifficultyList.appendChild(row);
+	});
+}
+
 function renderLevelCards() {
 	if (!levelGrid) return;
 	if (typeof document.createElement === "function") {
@@ -352,7 +379,7 @@ function renderLevelCards() {
 			btn.setAttribute("aria-pressed", String(selected));
 			btn.setAttribute("aria-disabled", String(!unlocked));
 			const statusText = !unlocked ? "LOCKED" : selected ? "SELECTED ✓" : completed ? "COMPLETED ✓" : "PLAYABLE";
-			btn.innerHTML = `<span class="level-number">${String(lvl.id).padStart(2, "0")}</span><span class="level-tag">${lvl.tag}</span><strong>${lvl.title}</strong><span class="level-detail">${lvl.objective}</span><span class="level-card-footer">${lvl.footerLabel} <span>${statusText}</span></span>`;
+			btn.innerHTML = `<span class="level-number">${String(lvl.id).padStart(2, "0")}</span><div class="level-card-meta"><span class="level-tag">${lvl.tag}</span><span class="${getDifficultyClass(lvl.difficulty)}">${lvl.difficulty}</span></div><strong>${lvl.title}</strong><span class="level-detail">${lvl.objective}</span><span class="level-reason">${lvl.difficultyReason}</span><span class="level-card-footer">${lvl.footerLabel} <span>${statusText}</span></span>`;
 			btn.addEventListener("click", () => selectLevel(lvl.id));
 			levelGrid.appendChild(btn);
 			levelButtons.set(lvl.id, btn);
@@ -391,17 +418,22 @@ function updateTimerDisplay() {
 function updateHud() {
 	const config = getLevelConfig(currentLevel);
 	levelDisplay.textContent = `LEVEL ${config.id} · ${config.tag}`;
+	if (difficultyBadge) {
+		difficultyBadge.textContent = config.difficulty;
+		difficultyBadge.className = getDifficultyClass(config.difficulty);
+		difficultyBadge.setAttribute("aria-label", `Difficulty: ${config.difficulty}`);
+	}
 	scoreDisplay.textContent = String(score);
 	if (config.completionMode === "any-try") {
-		targetProgress.textContent = `LEVEL ${config.id} / ${config.tag}`;
+		targetProgress.textContent = `LEVEL ${config.id} / ${config.difficulty} · ${config.tag}`;
 	} else {
 		const tryTargets = config.targets.filter((t) => t.kind === "try");
 		const reachedTries = tryTargets.filter((t) => reachedTargetIds.includes(t.id)).length;
 		const totalObjs = config.targets.length;
 		if (tryTargets.length === totalObjs) {
-			targetProgress.textContent = `LEVEL ${config.id} / ${reachedTries} OF ${totalObjs} TRIES`;
+			targetProgress.textContent = `LEVEL ${config.id} / ${config.difficulty} · ${reachedTries} OF ${totalObjs} TRIES`;
 		} else {
-			targetProgress.textContent = `LEVEL ${config.id} / ${reachedTargetIds.length} OF ${totalObjs} OBJECTIVES`;
+			targetProgress.textContent = `LEVEL ${config.id} / ${config.difficulty} · ${reachedTargetIds.length} OF ${totalObjs} OBJECTIVES`;
 		}
 	}
 	updateTimerDisplay();
@@ -496,7 +528,7 @@ function beginLevel(levelId) {
 	selectedLevel = config.id;
 	resetLevelState();
 	setView("game");
-	gameFeedback.textContent = config.introFeedback;
+	gameFeedback.textContent = `[${config.difficulty}] ${config.introFeedback} ${config.difficultyReason}`;
 	updateHud();
 	drawGame();
 	return true;
@@ -1052,6 +1084,7 @@ window.addEventListener("pagehide", () => {
 });
 
 renderLevelCards();
+renderDifficultyGuide();
 setView("home");
 selectLevel(1);
 updateHud();
